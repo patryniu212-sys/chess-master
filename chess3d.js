@@ -50,6 +50,8 @@ export class Chess3D {
     this.pieceGroup = new THREE.Group(); this.scene.add(this.pieceGroup);
     this.highlightGroup = new THREE.Group(); this.scene.add(this.highlightGroup);
     this.pickables = [];
+    this.pieceModels = new Map();
+    this.lastPositionKey = "";
     this.raycaster = new THREE.Raycaster(); this.pointer = new THREE.Vector2();
     this.drag = null; this.azimuth = 0; this.polar = 0.62; this.distance = 15.2;
     this.buildBoard(); this.bindControls(); this.resize();
@@ -132,7 +134,7 @@ export class Chess3D {
   }
 
   render(chess, selected, targets, lastMove, flipped) {
-    this.pieceGroup.clear(); this.highlightGroup.clear(); this.pickables = [...this.squareMeshes];
+    this.highlightGroup.clear(); this.pickables = [...this.squareMeshes];
     const highlightMat = new THREE.MeshBasicMaterial({ color: 0xffd45e, transparent: true, opacity: .42, side: THREE.DoubleSide });
     const targetMat = new THREE.MeshBasicMaterial({ color: 0x163f37, transparent: true, opacity: .55, side: THREE.DoubleSide });
     const lastMat = new THREE.MeshBasicMaterial({ color: 0xf2c45e, transparent: true, opacity: .22, side: THREE.DoubleSide });
@@ -142,12 +144,32 @@ export class Chess3D {
         const mat = square===selected ? highlightMat : targets.includes(square) ? targetMat : lastMat;
         const plane = new THREE.Mesh(new THREE.PlaneGeometry(.86,.86),mat); plane.rotation.x=-Math.PI/2; plane.position.set(file-3.5,.071,3.5-(rank-1)); this.highlightGroup.add(plane);
       }
-      const piece=chess.get(square);
-      if(piece){
-        const model=this.makePiece(piece); model.position.set(file-3.5,.06,3.5-(rank-1));
-        if(piece.type==="n" && piece.color==="b") model.rotation.y=Math.PI;
-        this.pieceGroup.add(model);
+    }
+    const desired = new Map();
+    for(let rank=1;rank<=8;rank++) for(let file=0;file<8;file++){
+      const sq="abcdefgh"[file]+rank, piece=chess.get(sq);
+      if(piece) desired.set(sq,{color:piece.color,type:piece.type});
+    }
+    const toPos=sq=>({x:"abcdefgh".indexOf(sq[0])-3.5,z:3.5-(Number(sq[1])-1)});
+    // Zachowaj modele istniejących figur; przy zwykłym ruchu przenieś model z pola źródłowego.
+    if(lastMove && lastMove.length>=4){
+      const from=lastMove.slice(0,2),to=lastMove.slice(2,4),moving=this.pieceModels.get(from),piece=desired.get(to);
+      if(moving && piece && moving.userData.color===piece.color){
+        this.pieceModels.delete(from);
+        const old=this.pieceModels.get(to);if(old){this.pieceGroup.remove(old);this.pieceModels.delete(to);}
+        this.pieceModels.set(to,moving);
+        const a={x:moving.position.x,z:moving.position.z},b=toPos(to),start=performance.now(),duration=280;
+        const animateMove=now=>{const t=Math.min(1,(now-start)/duration),ease=1-Math.pow(1-t,3);moving.position.x=a.x+(b.x-a.x)*ease;moving.position.z=a.z+(b.z-a.z)*ease;moving.position.y=.06+Math.sin(Math.PI*t)*.22;if(t<1)requestAnimationFrame(animateMove);else moving.position.y=.06;};
+        requestAnimationFrame(animateMove);
       }
+    }
+    for(const [sq,model] of [...this.pieceModels]){
+      const want=desired.get(sq);
+      if(!want || model.userData.color!==want.color || model.userData.type!==want.type){this.pieceGroup.remove(model);this.pieceModels.delete(sq);}
+    }
+    for(const [sq,piece] of desired){
+      let model=this.pieceModels.get(sq);
+      if(!model){model=this.makePiece(piece);model.userData={...piece};const pos=toPos(sq);model.position.set(pos.x,.06,pos.z);if(piece.type==="n"&&piece.color==="b")model.rotation.y=Math.PI;this.pieceModels.set(sq,model);this.pieceGroup.add(model);}
     }
     this.flipped = flipped;
     this.pieceGroup.rotation.y = flipped ? Math.PI : 0;

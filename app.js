@@ -1,7 +1,12 @@
 import { Chess } from "https://cdn.jsdelivr.net/npm/chess.js@1.4.0/+esm";
 const $=id=>document.getElementById(id),chess=new Chess();
 const GLYPH={k:`<path d="M50 8v22M39 19h22" stroke="currentColor" stroke-width="6" stroke-linecap="round"/><path d="M31 38c0-11 8-17 19-17s19 6 19 17l-5 12H36z"/><path d="M27 51h46l7 13H20z"/><path d="M15 68h70v10H15z"/>`,q:`<circle cx="22" cy="22" r="6"/><circle cx="50" cy="13" r="6"/><circle cx="78" cy="22" r="6"/><path d="M22 29l10 23h36l10-23-17 13-11-23-11 23z"/><path d="M29 56h42l7 10H22z"/><path d="M16 70h68v9H16z"/>`,r:`<path d="M22 18h14v12h9V18h10v12h9V18h14v20H22z"/><path d="M27 39h46l-5 25H32z"/><path d="M22 65h56v8H22z"/><path d="M15 75h70v7H15z"/>`,b:`<path d="M50 12c-12 0-19 10-19 20 0 8 5 14 12 19L31 64h38L57 51c7-5 12-11 12-19 0-10-7-20-19-20z"/><path d="M42 20l16 24" stroke="#8d7955" stroke-width="4" stroke-linecap="round"/><path d="M27 66h46v8H27z"/><path d="M17 76h66v7H17z"/>`,n:`<path d="M25 73h55v9H20z"/><path d="M29 68c3-13 9-21 22-29-3-7-8-12-17-16l8-10c16 3 28 14 32 29l-4 12 9 14z"/><path d="M43 22l-5 13 14 7 11-11-8-9z"/><circle cx="58" cy="30" r="2.8" fill="#d8b36a"/>`,p:`<circle cx="50" cy="24" r="13"/><path d="M39 40h22c-1 10-5 16-10 21-5-5-9-11-12-21z"/><path d="M31 62h38l7 9H24z"/><path d="M17 75h66v8H17z"/>`};
-function pieceSvg(p){const b=p.color==="b";return `<svg class="piece" viewBox="0 0 100 90" aria-hidden="true"><g fill="${b?"#18232b":"#fff0cf"}" stroke="${b?"#05090d":"#806b49"}" stroke-width="${b?"3.2":"2.2"}" stroke-linejoin="round" stroke-linecap="round">${GLYPH[p.type]}</g></svg>`}
+function pieceSvg(p){
+ const black=p.color==="b";
+ const fill=black?"#18232b":"#fff0cf";
+ const stroke=black?"#05090d":"#806b49";
+ return `<svg class="piece ${black?"piece-black":"piece-white"}" viewBox="0 0 100 90" aria-hidden="true" style="color:${stroke}"><g fill="${fill}" stroke="${stroke}" stroke-width="${black?"3.4":"2.6"}" stroke-linejoin="round" stroke-linecap="round">${GLYPH[p.type]}</g></svg>`;
+}
 let selected=null,flipped=false,worker=null,engineReady=false,waiting=false,lastMove=null,gameRated=false;
 const STORE="chessMasterElo_v1";
 const opponentRating=()=>({2:800,5:1200,10:1600,16:2000,20:2200}[Number($("level").value)]||1200);

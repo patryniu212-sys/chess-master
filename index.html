@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#101820">
+<link rel="manifest" href="./manifest.webmanifest">
+<title>CHESS MASTER</title>
+<style>
+:root{color-scheme:dark;--bg:#101820;--panel:#1b2935;--gold:#d8ae62;--muted:#9aabb8}
+*{box-sizing:border-box}body{margin:0;background:linear-gradient(160deg,#101820,#172735);color:#f4f1e9;font:16px system-ui,sans-serif;min-height:100vh}
+main{max-width:560px;margin:auto;padding:16px 14px 30px}
+header{display:flex;align-items:center;justify-content:space-between;margin:8px 0 16px}
+h1{font-size:23px;letter-spacing:2px;margin:0;color:var(--gold)}.sub{font-size:12px;color:var(--muted)}
+.panel{background:var(--panel);border:1px solid #334654;border-radius:16px;padding:13px;margin:12px 0}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+select,button{font:inherit;border-radius:10px;border:1px solid #506575;background:#263947;color:#fff;padding:10px}
+button{cursor:pointer}button.primary{background:var(--gold);color:#18232c;border:0;font-weight:700}
+button:disabled{opacity:.4}
+select{flex:1;min-width:130px}
+#status{font-weight:650;margin-bottom:8px}#board{display:grid;grid-template-columns:repeat(8,1fr);aspect-ratio:1;border:4px solid #344653;border-radius:8px;overflow:hidden}
+.square{border:0;border-radius:0;padding:0;display:grid;place-items:center;aspect-ratio:1;font-family:"Noto Sans Symbols 2","DejaVu Sans",serif;font-size:clamp(28px,8vw,48px);line-height:1}
+.light{background:#e8d8b8;color:#fff;text-shadow:0 1px 3px #222,-1px 0 #222,1px 0 #222}
+.dark{background:#78917f;color:#151515;text-shadow:0 1px 2px #eee}
+.square.selected{box-shadow:inset 0 0 0 4px #f4c84a}.square.target{background-image:radial-gradient(#172b 18%,transparent 20%)}
+.square.last{box-shadow:inset 0 0 0 4px #d8ae6277}
+.small{font-size:12px;color:var(--muted)}#moves{max-height:120px;overflow:auto;line-height:1.7;word-break:break-word}
+#thinking{color:var(--gold);font-size:13px;min-height:18px}
+footer{font-size:11px;color:var(--muted);text-align:center;margin-top:18px}
+</style>
+</head>
+<body><main>
+<header><div><h1>CHESS MASTER</h1><div class="sub">LOCAL CHESS ENGINE · ANDROID</div></div><div class="sub">v0.1</div></header>
+<section class="panel">
+  <div class="row"><label for="opponent" class="small">PRZECIWNIK</label>
+  <select id="opponent"><option value="stockfish">Stockfish – klasyczny</option><option value="tactical">Styl taktyczny</option><option value="positional">Styl pozycyjny</option><option value="aggressive">Styl agresywny</option><option value="creative">Styl kreatywny</option></select></div>
+  <div class="row" style="margin-top:9px"><label for="level" class="small">TRUDNOŚĆ</label>
+  <select id="level"><option value="2">Początkujący</option><option value="5">Klubowy</option><option value="10">Mistrz</option><option value="16" selected>Arcymistrz</option><option value="20">Maksymalny (Lite)</option></select></div>
+  <div class="small" style="margin-top:8px">Style to różne ustawienia czasu i siły analizy tego samego silnika, nie osobne modele znanych szachistów.</div>
+</section>
+<section class="panel">
+  <div id="status">Ładowanie partii…</div><div id="board" aria-label="Plansza szachowa"></div>
+  <div class="row" style="justify-content:space-between;margin-top:10px"><span class="small" id="turn">Białe zaczynają</span><span id="thinking">Uruchamianie silnika…</span></div>
+</section>
+<section class="panel">
+  <div class="row"><button id="undo">Cofnij</button><button id="restart">Nowa partia</button><button id="flip">Obróć planszę</button></div>
+  <div style="margin-top:12px;font-weight:700">Historia ruchów</div><div id="moves" class="small">Brak ruchów.</div>
+</section>
+<section class="panel">
+  <div style="font-weight:700;margin-bottom:5px">Silnik</div>
+  <div id="engineState" class="small">Oczekiwanie na pliki Stockfish…</div>
+  <div class="small" style="margin-top:6px">Analiza działa lokalnie w przeglądarce. Pierwsze uruchomienie może chwilę potrwać.</div>
+</section>
+<footer>Stockfish jest wolnym oprogramowaniem na licencji GPL-3.0. Zobacz plik LICENSES-README.txt.</footer>
+</main>
+<script type="module" src="./app.js"></script>
+</body></html>

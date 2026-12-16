@@ -1,0 +1,10 @@
+{
+  "name": "CHESS MASTER",
+  "short_name": "Chess Master",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#101820",
+  "theme_color": "#101820",
+  "description": "Szachy na Androida z lokalnym silnikiem Stockfish",
+  "icons": []
+}

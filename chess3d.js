@@ -34,8 +34,11 @@ export class Chess3D {
     this.renderer.toneMappingExposure = 1.12;
     this.renderer.domElement.setAttribute("aria-label", "Trójwymiarowa plansza szachowa. Przeciągnij, aby obrócić kamerę, dotknij pola, aby wykonać ruch.");
     this.renderer.domElement.style.display = "block";
+    this.renderer.domElement.style.position = "absolute";
+    this.renderer.domElement.style.inset = "0";
     this.renderer.domElement.style.width = "100%";
     this.renderer.domElement.style.height = "100%";
+    this.renderer.domElement.style.aspectRatio = "auto";
     this.renderer.domElement.style.touchAction = "none";
     this.container.replaceChildren(this.renderer.domElement);
 
@@ -55,6 +58,9 @@ export class Chess3D {
     this.buildBoard(); this.bindControls(); this.resize();
     this.resizeObserver = new ResizeObserver(() => this.resize());
     this.resizeObserver.observe(container);
+    window.addEventListener("resize", this.onWindowResize = () => this.resize(), { passive: true });
+    window.addEventListener("orientationchange", this.onOrientationChange = () => requestAnimationFrame(() => this.resize()), { passive: true });
+    requestAnimationFrame(() => this.resize());
     this.animate();
   }
 
@@ -231,7 +237,20 @@ export class Chess3D {
     this.camera.position.set(Math.sin(this.azimuth)*Math.sin(p)*d,Math.cos(p)*d,Math.cos(this.azimuth)*Math.sin(p)*d);
     this.camera.lookAt(0,0,0);
   }
-  resize(){const w=Math.max(1,this.container.clientWidth),h=Math.max(1,this.container.clientHeight);this.camera.aspect=w/h;this.camera.updateProjectionMatrix();this.renderer.setSize(w,h,false);}
+  resize(){
+    const rect = this.container.getBoundingClientRect();
+    const w = Math.round(rect.width || this.container.clientWidth || 0);
+    const h = Math.round(rect.height || this.container.clientHeight || 0);
+    if (w < 80 || h < 80) return;
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.7));
+    this.renderer.setSize(w, h, false);
+    const canvas = this.renderer.domElement;
+    canvas.style.width = "100%";
+    canvas.style.height = "100%";
+    canvas.style.aspectRatio = "auto";
+    this.camera.aspect = w / h;
+    this.camera.updateProjectionMatrix();
+  }
   animate(){
     const now=performance.now();
     this.moveAnimations=this.moveAnimations.filter(a=>{
@@ -242,5 +261,5 @@ export class Chess3D {
     });
     this.renderer.render(this.scene,this.camera);this.frame=requestAnimationFrame(()=>this.animate());
   }
-  destroy(){cancelAnimationFrame(this.frame);this.resizeObserver?.disconnect();this.renderer.dispose();}
+  destroy(){cancelAnimationFrame(this.frame);this.resizeObserver?.disconnect();window.removeEventListener("resize",this.onWindowResize);window.removeEventListener("orientationchange",this.onOrientationChange);this.renderer.dispose();}
 }

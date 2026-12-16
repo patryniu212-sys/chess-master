@@ -502,6 +502,7 @@ function setBoardView(view){
   $("view2d")?.classList.toggle("primary",boardView==="2d");
   $("view3d")?.classList.toggle("primary",boardView==="3d");
   render();
+  if (board3D && boardView === "3d") requestAnimationFrame(() => { board3D?.resize(); requestAnimationFrame(() => board3D?.resize()); });
 }
 function setupBoardView(){
   $("view2d")?.addEventListener("click",()=>setBoardView("2d"));

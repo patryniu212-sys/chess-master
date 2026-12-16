@@ -1,11 +1,13 @@
 
-const CACHE = "chess-master-shell-v6";
+const CACHE = "chess-master-shell-v7";
 
 const FILES = [
   "./",
   "./index.html",
   "./app.js",
   "./chess3d.js",
+  "./engine/stockfish-19-lite-single.js",
+  "./engine/stockfish-19-lite-single.wasm",
   "./manifest.webmanifest"
 ];
 

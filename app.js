@@ -324,7 +324,7 @@ function saveAppearance() {
   board3D?.setSettings(appearance);
   render();
 }
-async async function init3DBoard() {
+async function init3DBoard() {
   const board = $("board");
   if (!board) return;
   $("boardStyle").value = appearance.board;

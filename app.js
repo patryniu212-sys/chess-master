@@ -22,6 +22,41 @@ let engineReady = false, waiting = false, gameRated = false;
 let engineMode = "play", lastMove = null, hintMove = null;
 let whiteTime = 300, blackTime = 300, clockHandle = null;
 let activeClock = null, clockStarted = false, engineTimer = null;
+let viewMode = "3d", soundPrefs = safeGet("chessMasterSound_v1", { enabled:true, volume:45 });
+let lastPGN = "", dailyDone = safeGet("chessMasterDaily_v1", "");
+const OPPONENTS = [
+ {name:"Krzysztof",level:9,skill:18,depth:13,elo:2100,style:"Pozycja i taktyka"},
+ {name:"Jacek",level:2,skill:3,depth:4,elo:850,style:"Spokojna gra"},
+ {name:"Beata",level:3,skill:5,depth:5,elo:1000,style:"Rozważna obrona"},
+ {name:"Norbert",level:4,skill:7,depth:6,elo:1150,style:"Aktywna gra"},
+ {name:"Grażyna",level:5,skill:9,depth:7,elo:1300,style:"Solidna strategia"},
+ {name:"Andrzej",level:6,skill:11,depth:8,elo:1450,style:"Kontrataki"},
+ {name:"Barbara",level:7,skill:13,depth:9,elo:1650,style:"Taktyka"},
+ {name:"Marek",level:8,skill:15,depth:11,elo:1850,style:"Gra pozycyjna"},
+ {name:"Aleksandra",level:10,skill:20,depth:17,elo:2300,style:"Arcymistrzowska"},
+ {name:"Tomasz",level:1,skill:1,depth:3,elo:650,style:"Nauka podstaw"}
+];
+function currentOpponent(){return OPPONENTS.find(x=>x.name===$("opponent").value)||OPPONENTS[0];}
+function initOpponents(){
+ const op=$("opponent"), lv=$("level");
+ op.innerHTML=OPPONENTS.slice().sort((a,b)=>a.level-b.level).map(x=>`<option value="${x.name}">${x.name} · ${"★".repeat(Math.ceil(x.level/1.0))}${"☆".repeat(10-x.level)} · ${x.style}</option>`).join("");
+ op.value="Krzysztof";
+ lv.innerHTML=OPPONENTS.slice().sort((a,b)=>a.level-b.level).map(x=>`<option value="${x.name}">${x.name} · ${"★".repeat(x.level)}${"☆".repeat(10-x.level)}</option>`).join("");
+ lv.value="Krzysztof";
+ op.addEventListener("change",()=>{lv.value=op.value;configureEngine();});
+ lv.addEventListener("change",()=>{op.value=lv.value;configureEngine();});
+}
+function sound(type="move"){
+ if(!soundPrefs.enabled || !soundPrefs.volume) return;
+ try{const C=window.AudioContext||window.webkitAudioContext;if(!C)return;const ctx=new C();const osc=ctx.createOscillator(),gain=ctx.createGain();const f={move:420,capture:210,check:660,end:520,click:330}[type]||420;osc.frequency.value=f;osc.type=type==="capture"?"triangle":"sine";gain.gain.setValueAtTime((soundPrefs.volume/100)*.07,ctx.currentTime);gain.gain.exponentialRampToValueAtTime(.001,ctx.currentTime+.12);osc.connect(gain);gain.connect(ctx.destination);osc.start();osc.stop(ctx.currentTime+.13);osc.onended=()=>ctx.close();}catch(e){console.warn("Audio:",e);}
+}
+function showPage(id){["play","progress","about","trainingPage","storePage","analysisPage"].forEach(x=>$(x)?.classList.toggle("hidden",x!==id));$("appHome").classList.toggle("hidden",id!=="home");$("gameTop").classList.toggle("hidden",id!=="play");document.querySelector(".tabs")?.classList.toggle("hidden",id==="play"||id==="home");}
+function openGame(){showPage("play");$("play").classList.add("fullscreenGame");if(!gameRated){startClock(chess.turn());if(chess.history().length===0)$("thinking").textContent="Partia rozpoczęta";}setTimeout(()=>board3D?.resize(),80);}
+function closeGame(){ $("play").classList.remove("fullscreenGame");showPage("home");stopClock(); }
+function setView(mode){viewMode=mode;$("view2d").classList.toggle("active",mode==="2d");$("view3d").classList.toggle("active",mode==="3d");render();}
+function renderStore(){const el=$("storeItems");if(!el)return;const pts=ratingData.wins*100+ratingData.games*20;el.innerHTML=`<p class="hint">Twoje punkty osiągnięć: <b>${pts}</b></p>`+[["Marmur premium",5,"Wygląd planszy"],["Złoto i srebro",10,"Zestaw figur"],["Szklana plansza",20,"Wygląd planszy"],["Motyw turniejowy",30,"Wygląd planszy"]].map(([n,c,d])=>`<div class="feature"><div class="ico">♛</div><div><strong>${n}</strong><p>${d} · ${c*100} pkt ${pts>=c*100?"· dostępne":"· zagraj więcej partii"}</p></div></div>`).join("");}
+function updateDaily(){const today=new Date().toISOString().slice(0,10);$("dailyTask").textContent=dailyDone===today?"Zadanie dnia wykonane! Wróć jutro po kolejne.":"Zadanie dnia: rozegraj partię i wykonaj co najmniej 10 półruchów.";}
+
 
 function safeGet(key, fallback) {
   try {
@@ -36,9 +71,7 @@ let ratingData = safeGet(STORE, {
 });
 if (!Array.isArray(ratingData.log)) ratingData.log = [];
 
-const opponentRating = () => ({
-  2: 800, 5: 1200, 10: 1600, 16: 2000, 20: 2200
-}[Number($("level")?.value)] || 1200);
+const opponentRating = () => currentOpponent().elo;
 
 function expectedScore(r, opp) {
   return 1 / (1 + Math.pow(10, (opp - r) / 400));
@@ -161,6 +194,7 @@ function recordResult(result, label) {
   ratingData.log = ratingData.log.slice(0, 30);
   saveRating();
   saveGame(label);
+  if(chess.history().length>=10){dailyDone=new Date().toISOString().slice(0,10);localStorage.setItem("chessMasterDaily_v1",JSON.stringify(dailyDone));}
   $("ratingDelta").textContent = `${label} · ${delta >= 0 ? "+" : ""}${delta} ELO`;
 }
 function finishRatedGame() {
@@ -170,6 +204,10 @@ function finishRatedGame() {
   const result = chess.isCheckmate() ? (chess.turn() === "w" ? 0 : 1) : 0.5;
   const label = result === 1 ? "WYGRANA" : result === 0 ? "PORAŻKA" : "REMIS";
   recordResult(result, label);
+  lastPGN = chess.pgn();
+  sound("end");
+  $("analysisSummary").textContent = `${label} · ${chess.history().length} półruchów · ${chess.isCheckmate()?"Mat":"Zakończenie regulaminowe"}.`;
+  updateDaily();
   $("thinking").textContent = "Partia zakończona";
 }
 function endOnTime(color) {
@@ -179,15 +217,11 @@ function endOnTime(color) {
   const result = color === "w" ? 0 : 1;
   const label = color === "w" ? "PORAŻKA · CZAS" : "WYGRANA · CZAS";
   recordResult(result, label);
+  lastPGN = chess.pgn(); sound("end");
+  $("analysisSummary").textContent = `${label} · przekroczenie czasu.`;
   $("status").textContent = label;
 }
-const styleConfig = () => ({
-  stockfish: { time: 0, skill: 20 },
-  tactical: { time: 1100, skill: 13 },
-  positional: { time: 1500, skill: 14 },
-  aggressive: { time: 800, skill: 12 },
-  creative: { time: 1300, skill: 10 }
-}[$("opponent").value] || { time: 0, skill: 20 });
+const styleConfig = () => { const o=currentOpponent(); return {time:0,skill:o.skill,depth:o.depth}; };
 
 function setEngineStatus(message, thinking = "") {
   $("engineState").textContent = message;
@@ -229,6 +263,7 @@ function startEngine() {
               promotion: move[4] || "q"
             });
             lastMove = move.slice(0, 4);
+            sound(chess.isCheck() ? "check" : "move");
             activeClock = "w";
           } catch (error) {
             console.error("Nieprawidłowy ruch Stockfish:", move, error);
@@ -277,7 +312,7 @@ function askEngine() {
   configureEngine();
   worker.postMessage("position fen " + chess.fen());
   const ms = styleConfig().time;
-  worker.postMessage(ms ? `go movetime ${ms}` : `go depth ${Math.min(20, Number($("level").value) || 12)}`);
+  worker.postMessage(ms ? `go movetime ${ms}` : `go depth ${styleConfig().depth}`);
 }
 function pieceSVG(piece) {
   const black = piece.color === "b";
@@ -290,9 +325,12 @@ function render() {
   if (!board) return;
   const legalMoves = selected ? chess.moves({ square: selected, verbose: true }) : [];
   const targets = legalMoves.map(move => move.to);
-  if (board3D) {
+  if (board3D && viewMode === "3d") {
+    if(board3D.renderer.domElement.parentElement!==board) board.replaceChildren(board3D.renderer.domElement);
+    board3D.renderer.domElement.style.display = "block";
     board3D.render(chess, selected, targets, lastMove, flipped);
   } else {
+    if(board3D) board3D.renderer.domElement.style.display = "none";
     const files = flipped ? "hgfedcba" : "abcdefgh";
     const ranks = flipped ? "12345678" : "87654321";
     board.innerHTML = ranks.split("").map(rank => files.split("").map(file => {
@@ -356,6 +394,7 @@ function selectSquare(square) {
       try {
         chess.move({ from: selected, to: square, promotion: "q" });
         lastMove = move.from + move.to;
+        sound(move.captured ? "capture" : "move");
         selected = null;
         startClock("b");
         render();
@@ -441,7 +480,7 @@ function renderTabs() {
     button.addEventListener("click", () => {
       const tab = button.dataset.tab;
       document.querySelectorAll("[data-tab]").forEach(item => item.classList.toggle("active", item === button));
-      ["play", "progress", "about"].forEach(id => $(id).classList.toggle("hidden", id !== tab));
+      showPage(tab);
     });
   });
 }
@@ -470,9 +509,31 @@ try {
   $("opponent").addEventListener("change", configureEngine);
   $("pgn").addEventListener("click", exportPGN);
 
+  initOpponents();
+  showPage("home");
+  $("homePlay").addEventListener("click",openGame);
+  $("exitGame").addEventListener("click",closeGame);
+  $("view2d").addEventListener("click",()=>setView("2d"));
+  $("view3d").addEventListener("click",()=>setView("3d"));
+  $("homeTraining").addEventListener("click",()=>{showPage("trainingPage");updateDaily();});
+  $("homeProfile").addEventListener("click",()=>showPage("progress"));
+  $("homeStore").addEventListener("click",()=>{showPage("storePage");renderStore();});
+  $("homeAnalysis").addEventListener("click",()=>{showPage("analysisPage");$("analysisSummary").textContent=lastPGN?"Ostatnia partia jest gotowa do eksportu.":"Rozegraj partię, aby pojawiły się dane do analizy.";});
+  const modal=$("settingsModal");
+  $("homeSettings").addEventListener("click",()=>modal.classList.add("open"));
+  $("openSettings").addEventListener("click",()=>modal.classList.add("open"));
+  $("closeSettings").addEventListener("click",()=>modal.classList.remove("open"));
+  $("soundEnabled").checked=soundPrefs.enabled;$("soundVolume").value=soundPrefs.volume;
+  $("soundEnabled").addEventListener("change",e=>{soundPrefs.enabled=e.target.checked;localStorage.setItem("chessMasterSound_v1",JSON.stringify(soundPrefs));$("soundState").textContent=soundPrefs.enabled?"Dźwięki włączone":"Dźwięki wyciszone";});
+  $("soundVolume").addEventListener("input",e=>{soundPrefs.volume=Number(e.target.value);localStorage.setItem("chessMasterSound_v1",JSON.stringify(soundPrefs));});
+  $("startDaily").addEventListener("click",()=>{openGame();$("status").textContent="Zadanie dnia: wykonaj co najmniej 10 półruchów.";});
+  $("learnRules").addEventListener("click",()=>alert("Pion: do przodu, bije po skosie. Wieża: po liniach prostych. Goniec: po przekątnych. Hetman: jak wieża i goniec. Król: o jedno pole. Skoczek: ruchem w kształcie litery L."));
+  $("analysisExport").addEventListener("click",()=>{if(lastPGN)download("chess-master-analiza.pgn",lastPGN);else exportPGN();});
+  // Ustawienia planszy są dostępne w panelu ustawień.
   render();
   renderHistory();
   renderRating();
+  renderStore(); updateDaily();
   renderClock();
   renderTabs();
 

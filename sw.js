@@ -1,5 +1,5 @@
 
-const CACHE = "chess-master-shell-v5";
+const CACHE = "chess-master-shell-v6";
 
 const FILES = [
   "./",

@@ -1,5 +1,5 @@
 
-const CACHE = "chess-master-shell-v7";
+const CACHE = "chess-master-shell-v17";
 
 const FILES = [
   "./",
@@ -8,7 +8,9 @@ const FILES = [
   "./chess3d.js",
   "./engine/stockfish-19-lite-single.js",
   "./engine/stockfish-19-lite-single.wasm",
-  "./manifest.webmanifest"
+  "./manifest.webmanifest",
+  "./icon-192.png",
+  "./icon-512.png"
 ];
 
 self.addEventListener("install", event => {
@@ -33,19 +35,16 @@ self.addEventListener("activate", event => {
 
 self.addEventListener("fetch", event => {
   if (event.request.method !== "GET") return;
-
-  const url = new URL(event.request.url);
-  if (url.origin !== self.location.origin) return;
-
   event.respondWith(
-    fetch(event.request)
-      .then(response => {
-        if (response.ok) {
+    caches.match(event.request).then(cached => {
+      if (cached) return cached;
+      return fetch(event.request).then(response => {
+        if (response && (response.ok || response.type === "opaque")) {
           const copy = response.clone();
-          caches.open(CACHE).then(cache => cache.put(event.request, copy));
+          caches.open(CACHE).then(cache => cache.put(event.request, copy)).catch(() => {});
         }
         return response;
-      })
-      .catch(() => caches.match(event.request))
+      });
+    })
   );
 });

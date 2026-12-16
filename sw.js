@@ -1,10 +1,11 @@
 
-const CACHE = "chess-master-shell-v2";
+const CACHE = "chess-master-shell-v3";
 
 const FILES = [
   "./",
   "./index.html",
   "./app.js",
+  "./chess3d.js",
   "./manifest.webmanifest"
 ];
 

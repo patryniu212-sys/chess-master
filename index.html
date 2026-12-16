@@ -24,7 +24,7 @@ button{cursor:pointer;transition:transform .12s,border-color .12s,background .12
 #board{display:grid;grid-template-columns:repeat(8,1fr);aspect-ratio:1;border:1px solid #111b22;border-radius:7px;overflow:hidden;touch-action:manipulation}
 .square{position:relative;border:0;border-radius:0;padding:0;display:grid;place-items:center;aspect-ratio:1;min-width:0;min-height:0}.square.light{background:var(--light)}.square.dark{background:var(--dark)}
 .square.selected{box-shadow:inset 0 0 0 3px #f4c85d;z-index:1}.square.target:after{content:"";position:absolute;width:25%;height:25%;border-radius:50%;background:#172b2b55}.square.target:has(.piece):after{width:88%;height:88%;background:transparent;border:4px solid #e8bc5caa}.square.last{box-shadow:inset 0 0 0 3px #d8ae6277}
-.piece{width:84%;height:84%;filter:drop-shadow(0 2px 1px #0005);pointer-events:none}.square.light .piece{color:#fff3d8}.square.dark .piece{color:#101820}
+.piece{width:84%;height:84%;filter:drop-shadow(0 2px 1px #0005);pointer-events:none}.piece-white path,.piece-white circle{fill:#fff0cf!important}.piece-black path,.piece-black circle{fill:#18232b!important}
 .coords{position:absolute;font-size:clamp(7px,1.8vw,10px);font-weight:800;opacity:.72;pointer-events:none}.coord-rank{left:3px;top:1px}.coord-file{right:3px;bottom:0}.light .coords{color:#65786c}.dark .coords{color:#e8dfc9}
 .board-meta{display:flex;justify-content:space-between;align-items:center;margin-top:10px;color:var(--muted);font-size:12px}#thinking{color:var(--gold2);font-weight:650;text-align:right}
 .actions button{flex:1;min-width:90px}.section-title{font-size:13px;font-weight:800;letter-spacing:.4px;margin:14px 0 7px}#moves{max-height:145px;overflow:auto;line-height:1.9;word-break:break-word;color:#c4d0d7;font-variant-numeric:tabular-nums}
@@ -50,4 +50,4 @@ button{cursor:pointer;transition:transform .12s,border-color .12s,background .12
 <section class="panel"><div class="row actions"><button id="undo">Cofnij</button><button id="restart" class="primary">Nowa partia</button><button id="flip">Obróć</button></div><div class="section-title">Historia ruchów</div><div id="moves">Brak ruchów.</div></section>
 <section class="panel"><div class="section-title" style="margin-top:0">Silnik szachowy</div><div id="engineState">Oczekiwanie na pliki Stockfish…</div><div class="hint">Analiza wykonywana lokalnie w przeglądarce.</div></section>
 <footer>Ranking ELO jest lokalnym, nieoficjalnym przybliżeniem systemu FIDE. Nie jest rankingiem FIDE.</footer>
-</main><script type="module" src="./app.js"></script></body></html>
+</main><script type="module" src="./app.js?v=20261216fix"></script></body></html>

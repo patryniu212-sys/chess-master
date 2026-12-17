@@ -274,6 +274,7 @@ function finishRatedGame() {
   gameRated = true;
   stopClock();
   playGameSound("end");
+  coachGameSummary();
   if (!trainingMode) progressRewardTask("game");
   if (trainingMode) { $("thinking").textContent = "Trening zakończony · wynik nie zmienia ELO"; $("status").textContent = "Koniec treningu"; return; }
   const result = chess.isCheckmate() ? (chess.turn() === "w" ? 0 : 1) : 0.5;
@@ -348,6 +349,7 @@ function startEngine() {
             lastMove = move.slice(0, 4);
             playGameSound(played.captured ? "capture" : chess.isCheck() ? "check" : played.promotion ? "promote" : "move");
             positionTimeline.push({ fen: chess.fen(), san: played.san });
+            coachMoveComment(played,"b");
             saveActiveGame();
             activeClock = "w";
           } catch (error) {
@@ -545,7 +547,7 @@ const OPPONENT_VISUALS={
   marek:{name:"Marek",icon:"♚",color:"linear-gradient(145deg,#a47742,#46301e)",rank:7,portrait:"./portraits/marek.svg"},
   aleksandra:{name:"Aleksandra",icon:"♕",color:"linear-gradient(145deg,#8b70b0,#3a2b58)",rank:8,portrait:"./portraits/aleksandra.svg"},
   krzysztof:{name:"Krzysztof",icon:"♞",color:"linear-gradient(145deg,#b18a45,#473719)",rank:9,portrait:"./portraits/krzysztof.svg"},
-  grandmaster:{name:"Arcymistrz",icon:"♔",color:"linear-gradient(145deg,#d6bd82,#5b4b2d)",rank:10,portrait:"./portraits/grandmaster.svg"}
+  grandmaster:{name:"Arkadiusz",icon:"♔",color:"linear-gradient(145deg,#d6bd82,#5b4b2d)",rank:10,portrait:"./portraits/grandmaster.svg"}
 };
 function renderOpponentCards(){
   const grid=$("opponentGrid"); if(!grid)return;
@@ -812,6 +814,7 @@ function selectSquare(square) {
         const played = chess.move({ from: selected, to: square, promotion });
         playGameSound(played.captured ? "capture" : played.flags.includes("k") || played.flags.includes("q") ? "castle" : played.promotion ? "promote" : chess.isCheck() ? "check" : "move");
         positionTimeline.push({ fen: chess.fen(), san: played.san });
+        coachMoveComment(played,"w");
         saveActiveGame();
         if (!trainingMode) progressRewardTask("move");
         lastMove = move.from + move.to;
@@ -1255,8 +1258,32 @@ const SHOP_ITEMS = [
   {id:"frame_obsidian",name:"Ramka: Obsydian",cost:260,desc:"Ciemna ramka profilu"},
   {id:"victory_crown",name:"Efekt zwycięstwa: korona",cost:320,desc:"Złoty motyw zwycięstwa"},
   {id:"interface_royal",name:"Motyw interfejsu: Królewski",cost:400,desc:"Ekskluzywny akcent kolorystyczny"},
-  {id:"piece_set_royal",name:"Zestaw figur: Królewski",cost:480,desc:"Ekskluzywna nagroda kolekcjonerska"}
+  {id:"piece_set_royal",name:"Zestaw figur: Królewski",cost:480,desc:"Ekskluzywna nagroda kolekcjonerska"},
+  {id:"avatar_set_classic",name:"Kolekcja portretów: Klasyczna",cost:180,desc:"Dodatkowe portrety do profilu"},
+  {id:"frame_silver",name:"Ramka: Srebro",cost:140,desc:"Elegancka srebrna ramka profilu"},
+  {id:"title_strategist",name:"Tytuł: Strateg",cost:200,desc:"Tytuł kolekcjonerski"},
+  {id:"board_wood_unlock",name:"Plansza: Szlachetne drewno",cost:240,desc:"Klasyczny motyw planszy"},
+  {id:"victory_glow",name:"Efekt zwycięstwa: blask",cost:280,desc:"Złoty efekt po wygranej"},
+  {id:"avatar_set_elite",name:"Kolekcja portretów: Elita",cost:360,desc:"Ekskluzywne portrety profilu"}
 ];
+// CHESS MASTER v6.0 — local profile and character coach
+const PLAYER_PROFILE_KEY="chessMasterPlayerProfile_v1", COACH_SETTINGS_KEY="chessMasterCoach_v1";
+const AVATAR_FILES={jack:"jack.svg",beata:"beata.svg",norbert:"norbert.svg",grazyna:"grazyna.svg",andrzej:"andrzej.svg",barbara:"barbara.svg",marek:"marek.svg",aleksandra:"aleksandra.svg",krzysztof:"krzysztof.svg",grandmaster:"grandmaster.svg"};
+function readPlayerProfile(){try{return {name:"Gracz",avatar:"jack",frame:"default",title:"",...JSON.parse(localStorage.getItem(PLAYER_PROFILE_KEY)||"{}")};}catch{return {name:"Gracz",avatar:"jack",frame:"default",title:""};}}
+let playerProfile=readPlayerProfile();
+function renderPlayerProfile(){const img=`./portraits/${AVATAR_FILES[playerProfile.avatar]||AVATAR_FILES.jack}`;const preview=$("playerAvatarPreview");if(preview){preview.innerHTML=`<img src="${img}" alt="Awatar gracza">`;preview.style.border=playerProfile.frame==="frame_gold"?"3px solid #e2bd72":playerProfile.frame==="frame_obsidian"?"3px solid #6f7d8c":"1px solid #806b49";}if($("playerDisplayName"))$("playerDisplayName").textContent=playerProfile.name||"Gracz";if($("playerTitleDisplay"))$("playerTitleDisplay").textContent=playerProfile.title==="title_tactician"?"Taktyk":playerProfile.title==="title_grandmaster"?"Pretendent":"Gracz CHESS MASTER";}
+function openProfileEditor(open=true){$("profileEditor")?.classList.toggle("hidden",!open);if(open){$("profileName").value=playerProfile.name;$("profileAvatar").value=playerProfile.avatar;$("profileFrame").value=playerProfile.frame;$("profileTitle").value=playerProfile.title;}}
+$("editProfileButton")?.addEventListener("click",()=>openProfileEditor(true));$("cancelProfileButton")?.addEventListener("click",()=>openProfileEditor(false));
+$("saveProfileButton")?.addEventListener("click",()=>{const frame=$("profileFrame").value,title=$("profileTitle").value;if(frame!=="default"&&!rewards.owned.includes(frame)){ $("profileStatus").textContent="Najpierw odblokuj tę ramkę w sklepie.";return;}if(title&&!rewards.owned.includes(title)){ $("profileStatus").textContent="Najpierw odblokuj ten tytuł w sklepie.";return;}playerProfile={name:$("profileName").value.trim().slice(0,20)||"Gracz",avatar:$("profileAvatar").value,frame,title};localStorage.setItem(PLAYER_PROFILE_KEY,JSON.stringify(playerProfile));renderPlayerProfile();openProfileEditor(false);$("profileStatus").textContent="Profil zapisany na tym urządzeniu.";});
+renderPlayerProfile();
+let coachSettings={enabled:true,during:true,after:true,rate:1,...(()=>{try{return JSON.parse(localStorage.getItem(COACH_SETTINGS_KEY)||"{}");}catch{return {};}})()};
+function saveCoachSettings(){coachSettings={enabled:$("coachEnabled").checked,during:$("coachDuring").checked,after:$("coachAfter").checked,rate:Number($("coachRate").value)/10};localStorage.setItem(COACH_SETTINGS_KEY,JSON.stringify(coachSettings));}
+function coachSpeak(message,force=false){if(!coachSettings.enabled||(!force&&!coachSettings.during)||!message||!("speechSynthesis" in window))return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(message);u.lang="pl-PL";u.rate=coachSettings.rate||1;u.pitch=.92;u.volume=.9;speechSynthesis.speak(u);}catch(e){console.debug("Głos trenera niedostępny",e);}}
+function coachMoveComment(move,color){if(!coachSettings.during)return;const san=move.san||"";let msg;if(san.includes("#"))msg="Znakomicie! To mat. Partia zakończona.";else if(san.includes("+"))msg="Szach! Zwróć uwagę na bezpieczeństwo króla.";else if(move.captured)msg="Dobre bicie. Zdobywasz materiał — sprawdź też bezpieczeństwo swoich figur.";else if(move.flags?.includes("k")||move.flags?.includes("q"))msg="Roszada. Król jest bezpieczniejszy, a wieża wchodzi do gry.";else if(["e4","d4","e5","d5"].includes(san))msg="Walczysz o centrum. To ważny element dobrego debiutu.";else if(move.piece==="n"||move.piece==="b")msg="Rozwijasz figurę. Staraj się aktywizować wszystkie figury.";else msg=color==="w"?"Ruch wykonany. Pomyśl, jakie groźby ma teraz przeciwnik.":"Przeciwnik wykonał ruch. Sprawdź, czy coś jest zagrożone.";coachSpeak(msg);}
+function coachGameSummary(){if(!coachSettings.enabled||!coachSettings.after)return;let msg;if(chess.isCheckmate())msg=chess.turn()==="w"?"Partia zakończona matem. Czarne wygrały. Warto przeanalizować, jak powstała groźba matowa.":"Gratulacje! Znalazłeś drogę do mata. Świetna robota.";else if(chess.isDraw())msg="Partia zakończyła się remisem. Przeanalizujmy, czy można było uzyskać przewagę.";else msg="Partia zakończona. Otwórz analizę Stockfisha, aby sprawdzić najważniejsze momenty i znaleźć lepsze warianty.";coachSpeak(msg,true);}
+function setupCoachSettings(){for(const [id,key] of [["coachEnabled","enabled"],["coachDuring","during"],["coachAfter","after"],["coachRate","rate"]]){const el=$(id);if(!el)continue;el.checked=key==="rate"?undefined:!!coachSettings[key];if(key==="rate")el.value=String(Math.round((coachSettings.rate||1)*10));el.addEventListener("change",saveCoachSettings);el.addEventListener("input",saveCoachSettings);}$("coachTest")?.addEventListener("click",()=>{coachSpeak("Witaj w Chess Master. Jestem Arkadiusz, twoim trenerem szachowym. Pomogę ci analizować pozycje i rozwijać umiejętności.",true);$("coachStatus").textContent="Odtwarzam próbkę głosu.";});}
+setupCoachSettings();
+
 function rewardState(){
   const now=new Date();const today=`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,"0")}-${String(now.getDate()).padStart(2,"0")}`;
   let state=safeGet(REWARD_KEY,null);

@@ -14,6 +14,7 @@ const GLYPH = {
 
 
 const SETTINGS_KEY = "chessMasterSettings_v1";
+const ANALYSIS_DEPTH = 14;
 function loadGameSettings(){
   try { return {sound:true,volume:45,animations:true,...JSON.parse(localStorage.getItem(SETTINGS_KEY)||"{}")} }
   catch { return {sound:true,volume:45,animations:true}; }
@@ -147,9 +148,14 @@ function renderHistory() {
   const el = $("historyList");
   if (!el) return;
   const items = getHistory();
+  const totalPlies = items.reduce((sum, item) => sum + Math.max(0, Number(item.moves) || 0), 0);
+  const averagePlies = items.length ? Math.round(totalPlies / items.length) : 0;
+  const summary = items.length
+    ? `<div class="hint" style="margin-bottom:8px">Archiwum: ${items.length} partii · ${totalPlies} półruchów łącznie · średnio ${averagePlies} półruchów na partię</div>`
+    : "";
   el.innerHTML = items.length
-    ? items.slice(0, 12).map((x, i) =>
-      `<div class="gameitem"><strong>${escapeHTML(x.result || "Partia")}</strong> · ${Number(x.moves) || 0} półruchów<br><span class="muted">${escapeHTML(x.date || "")}</span><br><button class="small" data-game="${i}">Pobierz PGN</button></div>`
+    ? summary + items.slice(0, 12).map((x, i) =>
+      `<div class="gameitem"><strong>${escapeHTML(x.result || "Partia")}</strong> · ${Number(x.moves) || 0} półruchów<br><span class="muted">${escapeHTML(x.opponentName || x.opponent || "Przeciwnik")} · ${escapeHTML(x.date || "")}</span><br><button class="small" data-game="${i}">Pobierz PGN</button></div>`
     ).join("")
     : "<div class='hint'>Nie masz jeszcze zapisanych partii.</div>";
   el.querySelectorAll("[data-game]").forEach(button => {
@@ -359,11 +365,15 @@ function startEngine() {
         const mate = line.match(/\bscore mate (-?\d+)/);
         const pv = line.match(/\bpv (.+)$/)?.[1] || "";
         if (depth >= (currentAnalysis?.depth || 0)) {
+          // UCI podaje ocenę z perspektywy strony będącej na ruchu; normalizujemy do białych.
           const side = currentAnalysis?.side || "w";
-          const numericScore = cp ? Number(cp[1]) / 100 * (side === "w" ? 1 : -1) : null;
-          currentAnalysis = { ...(currentAnalysis || {}), depth, numericScore, score: mate ? `Mat ${mate[1]}` : numericScore !== null ? numericScore.toFixed(2) : "—", pv };
+          const sign = side === "w" ? 1 : -1;
+          const numericScore = cp ? Number(cp[1]) / 100 * sign : mate ? (Number(mate[1]) > 0 ? 100 : Number(mate[1]) < 0 ? -100 : 0) * sign : null;
+          const mateWinner = numericScore > 0 ? "białych" : numericScore < 0 ? "czarnych" : "strona na ruchu";
+          const scoreText = mate ? `Mat dla ${mateWinner} · ${Math.abs(Number(mate[1]))} ruch.` : numericScore !== null ? numericScore.toFixed(2) : "—";
+          currentAnalysis = { ...(currentAnalysis || {}), depth, numericScore, score: scoreText, pv };
           const output = $("analysisOutput");
-          if (output) output.textContent = `Analiza ${analysisResults.length + 1}/${analysisQueue.length + analysisResults.length} · głębokość ${depth} · ocena ${currentAnalysis.score}`;
+          if (output) output.textContent = `Analiza ${analysisResults.length + 1}/${analysisResults.length + analysisQueue.length + 1} · głębokość ${depth} · ocena ${scoreText}`;
         }
         return;
       }
@@ -398,8 +408,40 @@ function configureEngine() {
   const preset=selectedOpponentPreset();
   worker.postMessage(`setoption name Skill Level value ${preset.skill}`);
 }
+function tryPersonalityOpening(){
+  // Pierwsza odpowiedź czarnych jest dobierana z małego, legalnego repertuaru profilu.
+  // To daje realną, widoczną różnicę w debiucie; dalszą grę prowadzi Stockfish.
+  if(chess.turn()!=="b" || chess.history().length!==1) return false;
+  const firstWhiteMove=chess.history({verbose:true})[0]?.san;
+  const id=$("opponent")?.value || "krzysztof";
+  const repertoire={
+    jack:{e4:"e5",d4:"d5",c4:"e5"},
+    beata:{e4:"e5",d4:"d5",c4:"e6"},
+    norbert:{e4:"e5",d4:"d5",c4:"c6"},
+    grazyna:{e4:"Nf6",d4:"Nf6",c4:"Nf6"},
+    andrzej:{e4:"e5",d4:"Nf6",c4:"e5"},
+    barbara:{e4:"c5",d4:"Nf6",c4:"c5"},
+    marek:{e4:"c5",d4:"f5",c4:"c5"},
+    aleksandra:{e4:"Nf6",d4:"Nf6",c4:"e5"},
+    krzysztof:{e4:"c5",d4:"d5",c4:"Nf6"},
+    grandmaster:{e4:"e5",d4:"Nf6",c4:"e5"}
+  };
+  const key=firstWhiteMove==="e4"?"e4":firstWhiteMove==="d4"?"d4":firstWhiteMove==="c4"?"c4":null;
+  const san=key && repertoire[id]?.[key];
+  if(!san || !chess.moves().includes(san)) return false;
+  const played=chess.move(san);
+  lastMove=played.from+played.to;
+  positionTimeline.push({fen:chess.fen(),san:played.san});
+  playGameSound(played.captured?"capture":chess.isCheck()?"check":"move");
+  saveActiveGame();
+  render();
+  if(chess.isGameOver()) finishRatedGame();
+  else {activeClock="w";$("thinking").textContent="Twój ruch";}
+  return true;
+}
 function askEngine() {
   if (!engineReady || waiting || chess.isGameOver() || gameRated) return;
+  if(tryPersonalityOpening()) return;
   waiting = true;
   engineMode = "play";
   $("thinking").textContent = "Przeciwnik analizuje…";
@@ -417,6 +459,8 @@ function pieceSVG(piece) {
 function render() {
   const board = $("board");
   if (!board) return;
+  board.dataset.boardTheme=appearance.board;
+  board.dataset.pieceStyle=appearance.pieces;
   checkedSquare = null;
   if (chess.isCheck()) {
     const rows = chess.board();
@@ -491,23 +535,56 @@ function selectedOpponentPreset(){
   const level=levelControl ? Number(levelControl.value || profile.skill) : profile.skill;
   return {...profile, skill:Math.min(20,Math.max(0,Math.round(level)))};
 }
-function updateOpponentInfo(){
-  const profile=OPPONENT_PRESETS[$("opponent")?.value || "krzysztof"] || OPPONENT_PRESETS.krzysztof;
-  const info=$("opponentInfo");
-  if(info) info.textContent=`${profile.style} — ${profile.about}`;
+const OPPONENT_VISUALS={
+  jack:{name:"Jacek",icon:"♟",color:"linear-gradient(145deg,#527b91,#1b3444)",rank:1,portrait:"./portraits/jack.svg"},
+  beata:{name:"Beata",icon:"♕",color:"linear-gradient(145deg,#a66c86,#472d4a)",rank:2,portrait:"./portraits/beata.svg"},
+  norbert:{name:"Norbert",icon:"♞",color:"linear-gradient(145deg,#6e8d70,#263f35)",rank:3,portrait:"./portraits/norbert.svg"},
+  grazyna:{name:"Grażyna",icon:"♗",color:"linear-gradient(145deg,#9b8060,#493b2c)",rank:4,portrait:"./portraits/grazyna.svg"},
+  andrzej:{name:"Andrzej",icon:"♜",color:"linear-gradient(145deg,#647b9e,#29364f)",rank:5,portrait:"./portraits/andrzej.svg"},
+  barbara:{name:"Barbara",icon:"♛",color:"linear-gradient(145deg,#a65e54,#512d35)",rank:6,portrait:"./portraits/barbara.svg"},
+  marek:{name:"Marek",icon:"♚",color:"linear-gradient(145deg,#a47742,#46301e)",rank:7,portrait:"./portraits/marek.svg"},
+  aleksandra:{name:"Aleksandra",icon:"♕",color:"linear-gradient(145deg,#8b70b0,#3a2b58)",rank:8,portrait:"./portraits/aleksandra.svg"},
+  krzysztof:{name:"Krzysztof",icon:"♞",color:"linear-gradient(145deg,#b18a45,#473719)",rank:9,portrait:"./portraits/krzysztof.svg"},
+  grandmaster:{name:"Arcymistrz",icon:"♔",color:"linear-gradient(145deg,#d6bd82,#5b4b2d)",rank:10,portrait:"./portraits/grandmaster.svg"}
+};
+function renderOpponentCards(){
+  const grid=$("opponentGrid"); if(!grid)return;
+  grid.innerHTML=Object.entries(OPPONENT_PRESETS).map(([id,p])=>{const v=OPPONENT_VISUALS[id];return `<button type="button" class="opponent-pick ${$("opponent")?.value===id?"active":""}" data-opponent-pick="${id}"><span class="mini-avatar" style="background:${v.color}"><img src="${v.portrait}" alt="" loading="lazy"></span><span><b>${v.name}</b><small>${p.style} · ${v.rank}/10</small></span></button>`;}).join("");
 }
+function updateOpponentInfo(){
+  const id=$("opponent")?.value || "krzysztof";
+  const profile=OPPONENT_PRESETS[id] || OPPONENT_PRESETS.krzysztof;
+  const visual=OPPONENT_VISUALS[id] || OPPONENT_VISUALS.krzysztof;
+  const info=$("opponentInfo"), avatar=$("opponentAvatar"), name=$("opponentName"), rank=$("opponentRank");
+  if(info) info.textContent=`${profile.style} — ${profile.about}`;
+  if(avatar){avatar.style.background=visual.color;avatar.innerHTML=`<img src="${visual.portrait}" alt="Portret ${visual.name}">`;}
+  if(name) name.textContent=`${visual.name} · ${profile.style}`;
+  if(rank) rank.textContent=`POZIOM ${visual.rank}/10`;
+  const level=$("level"); if(level) level.value=String(profile.skill);
+  renderOpponentCards();
+}
+$("opponentGrid")?.addEventListener("click",event=>{
+  const id=event.target.closest("[data-opponent-pick]")?.dataset.opponentPick;
+  if(!id || !OPPONENT_PRESETS[id])return;
+  $("opponent").value=id; updateOpponentInfo(); configureEngine();
+});
+$("opponent")?.addEventListener("change",()=>{updateOpponentInfo();configureEngine();});
 function setBoardView(view){
+  if(chess.history().length>0 && !chess.isGameOver() && !gameRated){
+    const select=$("boardViewSelect"); if(select) select.value=boardView;
+    const note=$("boardViewStatus"); if(note) note.textContent="Zakończ lub zresetuj bieżącą partię, aby zmienić widok planszy.";
+    return;
+  }
   boardView=view==="2d"?"2d":"3d";
   localStorage.setItem("chessMasterBoardView_v1",JSON.stringify(boardView));
-  $("view2d")?.classList.toggle("primary",boardView==="2d");
-  $("view3d")?.classList.toggle("primary",boardView==="3d");
+  const select=$("boardViewSelect"); if(select) select.value=boardView;
+  const note=$("boardViewStatus"); if(note) note.textContent=`Zapisano widok ${boardView.toUpperCase()}.`;
   render();
-  if (board3D && boardView === "3d") requestAnimationFrame(() => { board3D?.resize(); requestAnimationFrame(() => board3D?.resize()); });
+  if(board3D && boardView === "3d") requestAnimationFrame(() => { board3D?.resize(); requestAnimationFrame(() => board3D?.resize()); });
 }
 function setupBoardView(){
-  $("view2d")?.addEventListener("click",()=>setBoardView("2d"));
-  $("view3d")?.addEventListener("click",()=>setBoardView("3d"));
-  setBoardView(boardView);
+  const select=$("boardViewSelect");
+  if(select){select.value=boardView;select.addEventListener("change",()=>setBoardView(select.value));}
 }
 
 function setupTactics(){
@@ -515,17 +592,36 @@ function setupTactics(){
     {title:"Mat hetmanem",fen:"r1bqkbnr/pppp1ppp/2n5/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 3 3",san:"Qxf7#",
      hint:"Hetman może zbić pionka f7. Zwróć uwagę na przekątną gońca c4."},
     {title:"Mat hetmanem przy królu",fen:"7k/8/5KQ1/8/8/8/8/8 w - - 0 1",san:"Qg7#",
-     hint:"Król białych wspiera hetmana. Znajdź pole, z którego hetman da mata."}
+     hint:"Król białych wspiera hetmana. Znajdź pole, z którego hetman da mata."},
+    {title:"Mat na siódmej linii",fen:"7k/5K2/8/6Q1/8/8/8/8 w - - 0 1",san:"Qg7#",
+     hint:"Wykorzystaj osłonę własnego króla. Hetman może wejść na siódmą linię."},
+    {title:"Mat przy krawędzi",fen:"k7/2K5/8/1Q6/8/8/8/8 w - - 0 1",san:"Qb7#",
+     hint:"Czarny król jest przy krawędzi. Znajdź pole, na którym hetman będzie chroniony przez króla."},
+    {title:"Widełki skoczkiem",fen:"4k1q1/8/8/3N4/8/8/8/4K3 w - - 0 1",san:"Nf6+",
+     goal:"fork",hint:"Skoczek może jednocześnie zaatakować króla i hetmana. Szukaj ruchu z szachem, który atakuje też hetmana na g8."},
+    {title:"Związanie skoczka",fen:"4k3/8/2n5/8/B7/8/8/4K3 w - - 0 1",san:"Bb5",
+     goal:"pin",hint:"Ustaw gońca na przekątnej prowadzącej do czarnego króla. Skoczek nie będzie mógł odejść bez odsłonięcia króla."},
+    {title:"Atak z odsłony",fen:"4k3/4q3/8/8/8/8/4B3/4R1K1 w - - 0 1",san:"Bf3",
+     goal:"discovered",hint:"Przesuń gońca, który zasłania wieżę. Odsłonisz atak wieży na czarnego hetmana na e7."}
   ];
-  let index=0,game=null,selectedSquare=null,solved=false;
+  let index=0,game=null,selectedSquare=null,solved=false,hintSquares=[],hintLevel=0;
   const TACTICS_PROGRESS_KEY="chessMasterTactics_v1";
   let solvedIds=[];
-  try{solvedIds=JSON.parse(localStorage.getItem(TACTICS_PROGRESS_KEY)||"[]");if(!Array.isArray(solvedIds))solvedIds=[];}catch{solvedIds=[];}
+  try{
+    const stored=JSON.parse(localStorage.getItem(TACTICS_PROGRESS_KEY)||"[]");
+    if(Array.isArray(stored)) solvedIds=[...new Set(stored.filter(value=>Number.isInteger(value)&&value>=0&&value<puzzles.length))];
+  }catch{solvedIds=[];}
   const board=$("tacticsBoard"),feedback=$("tacticsFeedback"),files="abcdefgh";
   function load(){
-    const puzzle=puzzles[index];game=new Chess(puzzle.fen);selectedSquare=null;solved=false;
-    feedback.textContent=`${puzzle.title} · Zadanie ${index+1}/${puzzles.length} · Rozwiązane: ${solvedIds.length}/${puzzles.length}. ${puzzle.hint}`;
+    const puzzle=puzzles[index];game=new Chess(puzzle.fen);selectedSquare=null;solved=solvedIds.includes(index);hintSquares=[];hintLevel=0;
+    const state=solved?"To zadanie masz już zaliczone. Możesz przećwiczyć je ponownie.":puzzle.hint;
+    feedback.textContent=`${puzzle.title} · Zadanie ${index+1}/${puzzles.length} · Rozwiązane: ${solvedIds.length}/${puzzles.length}. ${state}`;
     draw();
+  }
+  function nextUnsolved(){
+    const next=puzzles.findIndex((_,offset)=>!solvedIds.includes((index+1+offset)%puzzles.length));
+    index=next<0?(index+1)%puzzles.length:(index+1+next)%puzzles.length;
+    load();
   }
   function draw(){
     if(!game||!board)return;
@@ -535,6 +631,7 @@ function setupTactics(){
       cell.type="button";cell.className="lesson-square";
       if((file+rank)%2===0)cell.classList.add("dark-square");
       if(selectedSquare===sq)cell.classList.add("guide");
+      if(hintSquares.includes(sq))cell.classList.add("guide");
       cell.setAttribute("aria-label",sq);
       if(piece){cell.textContent=({k:piece.color==="w"?"♔":"♚",q:piece.color==="w"?"♕":"♛",r:piece.color==="w"?"♖":"♜",b:piece.color==="w"?"♗":"♝",n:piece.color==="w"?"♘":"♞",p:piece.color==="w"?"♙":"♟"})[piece.type];cell.classList.add(piece.color==="w"?"white-piece":"black-piece");}
       cell.addEventListener("click",()=>tap(sq));board.appendChild(cell);
@@ -552,18 +649,44 @@ function setupTactics(){
     try{
       const move=game.move({from:selectedSquare,to:sq,promotion:"q"});
       selectedSquare=null;
-      if(game.isCheckmate()&&move.san===puzzles[index].san){
+      const puzzle=puzzles[index];
+      const isSolved = puzzle.goal === "fork"
+        ? move.san===puzzle.san && game.isCheck() && game.get("f6")?.type==="n" && game.get("f6")?.color==="w" && game.get("g8")?.type==="q" && game.get("g8")?.color==="b"
+        : puzzle.goal === "pin"
+          ? move.san===puzzle.san && game.get("b5")?.type==="b" && game.get("b5")?.color==="w" && game.get("c6")?.type==="n" && game.get("c6")?.color==="b" && game.get("e8")?.type==="k" && game.get("e8")?.color==="b"
+          : puzzle.goal === "discovered"
+            ? move.san===puzzle.san && game.get("f3")?.type==="b" && game.get("f3")?.color==="w" && game.get("e1")?.type==="r" && game.get("e7")?.type==="q" && game.get("e7")?.color==="b" && ["e2","e3","e4","e5","e6"].every(square=>!game.get(square))
+            : game.isCheckmate() && move.san===puzzle.san;
+      if(isSolved){
         solved=true;
-        if(!solvedIds.includes(index)){solvedIds.push(index);localStorage.setItem(TACTICS_PROGRESS_KEY,JSON.stringify(solvedIds));}
-        draw();feedback.textContent=`Brawo! Prawidłowy mat. Rozwiązano ${solvedIds.length}/${puzzles.length} zadań.`;return;
+        if(!solvedIds.includes(index)){
+          solvedIds.push(index);solvedIds.sort((a,b)=>a-b);
+          localStorage.setItem(TACTICS_PROGRESS_KEY,JSON.stringify(solvedIds));
+          progressRewardTask("tactic");
+        }
+        draw();feedback.textContent=`Brawo! ${{fork:"Prawidłowe widełki — skoczek szachuje króla i atakuje hetmana.",pin:"Prawidłowe związanie — skoczek jest przypięty do króla.",discovered:"Prawidłowy atak z odsłony — wieża atakuje hetmana.",mate:"Prawidłowy mat."}[puzzle.goal||"mate"]} Rozwiązano ${solvedIds.length}/${puzzles.length} zadań.${solvedIds.length===puzzles.length?" Wszystkie zadania zaliczone — możesz ćwiczyć ponownie.":" Przejdź do następnego nierozwiązanego zadania."}`;return;
       }
-      game.undo();feedback.textContent="Ten ruch nie daje wymaganego mata. Spróbuj ponownie.";
+      game.undo();feedback.textContent=({fork:"Ten ruch nie tworzy wymaganych widełek na króla i hetmana. Spróbuj ponownie.",pin:"Ten ruch nie tworzy związania figury z królem. Spróbuj ponownie.",discovered:"Ten ruch nie odsłania ataku wieży na hetmana. Spróbuj ponownie."}[puzzle.goal]||"Ten ruch nie daje wymaganego mata. Spróbuj ponownie.");
     }catch{
       selectedSquare=null;feedback.textContent="Nieprawidłowy ruch. Wybierz legalne pole docelowe.";
     }
     draw();
   }
-  $("newTactic")?.addEventListener("click",()=>{index=(index+1)%puzzles.length;load();});
+  $("newTactic")?.addEventListener("click",nextUnsolved);
+  $("hintTactic")?.addEventListener("click",()=>{
+    if(!game||solved)return;
+    const solution=game.moves({verbose:true}).find(move=>move.san===puzzles[index].san);
+    if(!solution){feedback.textContent="Nie można teraz wyświetlić podpowiedzi dla tej pozycji.";return;}
+    hintLevel=Math.min(2,hintLevel+1);
+    if(hintLevel===1){
+      hintSquares=[solution.from];
+      feedback.textContent=`Podpowiedź 1/2: użyj figury stojącej na polu ${solution.from}. Spróbuj samodzielnie znaleźć pole docelowe.`;
+    }else{
+      hintSquares=[solution.from,solution.to];
+      feedback.textContent=`Podpowiedź 2/2: przesuń figurę z ${solution.from} na ${solution.to}. Wykonaj ruch samodzielnie.`;
+    }
+    draw();
+  });
   $("resetTactic")?.addEventListener("click",load);
   load();
 }
@@ -575,7 +698,10 @@ function setupLessons(){
     knight:{name:"Skoczek",piece:"n",from:"d4",desc:"Skoczek porusza się w kształcie litery L. Może przeskakiwać inne figury."},
     queen:{name:"Hetman",piece:"q",from:"d4",desc:"Hetman łączy ruchy wieży i gońca."},
     king:{name:"Król",piece:"k",from:"d4",desc:"Król porusza się o jedno pole w dowolnym kierunku."},
-    pawn:{name:"Pion",piece:"p",from:"d2",desc:"Pion idzie do przodu, a bije po przekątnej. Z pozycji początkowej może ruszyć o dwa pola."}
+    pawn:{name:"Pion",piece:"p",from:"d2",desc:"Pion idzie do przodu, a bije po przekątnej. Z pozycji początkowej może ruszyć o dwa pola."},
+    castle:{name:"Roszada",fen:"r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1",from:"e1",desc:"Roszada krótka: wybierz białego króla na e1 i przesuń go na g1. Wieża automatycznie przeskoczy na f1. Roszada jest dozwolona, jeśli król i wieża wcześniej się nie ruszali, pola są wolne, a król nie przechodzi przez szach."},
+    enpassant:{name:"Bicie w przelocie",fen:"4k3/8/8/3pP3/8/8/8/4K3 w - d6 0 1",from:"e5",desc:"Białe mogą zbić pionka czarnych w przelocie. Wybierz pionka e5 i przesuń go na d6. To prawo istnieje tylko bezpośrednio po ruchu przeciwnika o dwa pola."},
+    promotion:{name:"Promocja pionka",fen:"4k3/P7/8/8/8/8/8/4K3 w - - 0 1",from:"a7",desc:"Doprowadź pionka z a7 na a8. Pionek osiągający ostatnią linię musi zostać zamieniony w hetmana, wieżę, gońca lub skoczka. W tym ćwiczeniu wybieramy hetmana."}
   };
   let exercise=null, chosen=null, completed=false;
   const boardEl=$("lessonBoard");
@@ -583,6 +709,7 @@ function setupLessons(){
   const squareName=(index)=>files[index%8]+(8-Math.floor(index/8));
   const indexOf=(sq)=>((8-Number(sq[1]))*8)+files.indexOf(sq[0]);
   const fenFor=(item)=>{
+    if(item.fen) return item.fen;
     const cells=Array(64).fill("");
     if(item.piece==="k") cells[indexOf("d4")]="K"; else cells[indexOf("h1")]="K";
     cells[indexOf("a8")]="k";
@@ -748,6 +875,29 @@ function resignGame() {
   $("status").textContent = trainingMode ? "Trening zakończony · poddanie" : "Partia poddana";
   $("thinking").textContent = "Partia zakończona";
 }
+function exportCurrentPGN() {
+  if (!chess.history().length) {
+    $("analysisOutput").textContent = "Nie ma jeszcze ruchów do wyeksportowania.";
+    return;
+  }
+  try {
+    const pgn = chess.pgn({ maxWidth: 80, newline: "\n" });
+    const blob = new Blob([pgn + "\n"], { type: "application/x-chess-pgn;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `chess-master-${new Date().toISOString().slice(0, 10)}.pgn`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    $("analysisOutput").textContent = "Partia została przygotowana do pobrania w formacie PGN.";
+  } catch (error) {
+    console.error("Eksport PGN nie powiódł się:", error);
+    $("analysisOutput").textContent = "Nie udało się wyeksportować partii PGN.";
+  }
+}
+
 function analyzeGame() {
   if (!worker || !engineReady || waiting || !positionTimeline.length || positionTimeline.length < 2) {
     $("analysisOutput").textContent = "Najpierw rozegraj kilka ruchów i poczekaj, aż silnik będzie gotowy.";
@@ -762,28 +912,63 @@ function analyzeGame() {
   $("analysisOutput").textContent = `Rozpoczynam analizę ${analysisQueue.length} pozycji…`;
   runNextAnalysisPosition();
 }
+function formatAnalysisPV(fen, pv) {
+  if (!fen || !pv) return "";
+  try {
+    const line = new Chess(fen);
+    const sanMoves = [];
+    for (const uci of pv.trim().split(/\s+/).slice(0, 8)) {
+      if (!/^[a-h][1-8][a-h][1-8][qrbn]?$/.test(uci)) break;
+      const move = line.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] || "q" });
+      if (!move) break;
+      sanMoves.push(move.san);
+    }
+    return sanMoves.join(" ");
+  } catch (error) {
+    console.debug("Nie udało się przeliczyć wariantu na zapis SAN:", error);
+    return pv;
+  }
+}
 function runNextAnalysisPosition() {
   if (!analysisQueue.length) {
     waiting = false;
     engineMode = "play";
+    // Analiza wymusza maksymalny poziom Stockfisha. Po jej zakończeniu
+    // przywracamy siłę wybranego przeciwnika, aby nie zmieniać trudności partii.
+    configureEngine();
+    const counts = { "Poważny błąd": 0, "Błąd": 0, "Niedokładność": 0, "Dobry ruch": 0 };
     const lines = analysisResults.map((item, index) => {
-      let verdict = index === 0 ? "Pozycja startowa" : "Ocena";
+      let verdict = index === 0 ? "Pozycja startowa" : "Brak oceny";
       const previous = analysisResults[index - 1];
       if (index > 0 && Number.isFinite(item.numericScore) && Number.isFinite(previous?.numericScore)) {
-        const loss = item.side === "w" ? item.numericScore - previous.numericScore : previous.numericScore - item.numericScore;
+        // Oceniany ruch wykonała strona będąca na ruchu w poprzedniej pozycji.
+        const mover = positionTimeline[index - 1]?.fen?.split(" ")[1] || "w";
+        const loss = mover === "w" ? previous.numericScore - item.numericScore : item.numericScore - previous.numericScore;
         verdict = loss > 1.5 ? "Poważny błąd" : loss > 0.8 ? "Błąd" : loss > 0.3 ? "Niedokładność" : "Dobry ruch";
+        counts[verdict]++;
       }
-      return `${index === 0 ? verdict : `${item.san || `Ruch ${index}`} · ${verdict}`} · ocena ${item.score}${item.pv ? ` · wariant: ${item.pv}` : ""}`;
+      const moveLabel = index === 0 ? verdict : `${Math.ceil(index / 2)}${index % 2 ? "." : "..."} ${item.san || "Ruch"}`;
+      const readablePV = formatAnalysisPV(item.fen, item.pv);
+      const bestMove = readablePV ? readablePV.split(/\s+/)[0] : "";
+      const movePlayed = index > 0 ? (item.san || "Ruch") : "";
+      const comparison = index > 0 && bestMove
+        ? `\n   Zagrano: ${movePlayed} · Rekomendacja silnika: ${bestMove}`
+        : "";
+      return `${moveLabel} · ${verdict}${item.score !== "—" ? ` · ocena ${item.score}` : ""}${comparison}${readablePV ? `\n   Wariant: ${readablePV}` : ""}`;
     });
-    $("analysisOutput").textContent = `Analiza zakończona: ${analysisResults.length} pozycji (głębokość 12).\n` + lines.join("\n");
+    const totalMoves = Math.max(0, analysisResults.length - 1);
+    const classified = Object.values(counts).reduce((sum, value) => sum + value, 0);
+    const accuracy = classified ? Math.round((counts["Dobry ruch"] + counts["Niedokładność"] * 0.5) / classified * 100) : 0;
+    const summary = `Podsumowanie: ${totalMoves} półruchów · ${counts["Dobry ruch"]} dobrych · ${counts["Niedokładność"]} niedokładnych · ${counts["Błąd"]} błędów · ${counts["Poważny błąd"]} poważnych błędów.\nOrientacyjna jakość decyzji: ${accuracy}% (uproszczony wskaźnik, nie oficjalna dokładność Chess.com/Lichess).`;
+    $("analysisOutput").textContent = `Analiza zakończona: ${analysisResults.length} pozycji (głębokość ${ANALYSIS_DEPTH}).\n${summary}\n\n` + lines.join("\n");
     return;
   }
   const item = analysisQueue.shift();
-  currentAnalysis = { ply: item.ply, san: item.san, side: item.fen.split(" ")[1] || "w", depth: 0, numericScore: null, score: "—", pv: "" };
+  currentAnalysis = { ply: item.ply, san: item.san, fen: item.fen, side: item.fen.split(" ")[1] || "w", depth: 0, numericScore: null, score: "—", pv: "" };
   $("analysisOutput").textContent = `Analizuję pozycję ${analysisResults.length + 1}/${analysisResults.length + analysisQueue.length + 1}…`;
   worker.postMessage("setoption name Skill Level value 20");
   worker.postMessage("position fen " + item.fen);
-  worker.postMessage("go depth 12");
+  worker.postMessage(`go depth ${ANALYSIS_DEPTH}`);
 }
 
 function showHint() {
@@ -806,8 +991,15 @@ function exportPGN() {
   }
   download("chess-master-partia.pgn", pgn);
 }
+function exportAllHistory() {
+  const items = getHistory();
+  const games = items.map(item => String(item.pgn || "").trim()).filter(Boolean);
+  if (!games.length) { $("backupStatus").textContent = "Archiwum nie zawiera partii z zapisem PGN."; return; }
+  download("chess-master-archiwum.pgn", games.join("\n\n") + "\n");
+  $("backupStatus").textContent = `Przygotowano eksport ${games.length} partii.`;
+}
 function clearHistory() {
-  if (!confirm("Czy na pewno usunąć historię partii?")) return;
+  if (!confirm("Czy na pewno usunąć historię partii? ELO i osiągnięcia pozostaną bez zmian.")) return;
   localStorage.removeItem(HISTORY);
   renderHistory();
 }
@@ -860,7 +1052,7 @@ function toggleTrainingMode() {
 }
 function exportBackup() {
   const payload = {
-    schema: 2, exportedAt: new Date().toISOString(), rating: ratingData, history: getHistory(),
+    schema: 3, appVersion: "5.0", exportedAt: new Date().toISOString(), rating: ratingData, history: getHistory(),
     appearance, boardView,
     settings: safeGet(SETTINGS_KEY, gameSettings),
     savedPositions: readSavedPositions(),
@@ -871,30 +1063,71 @@ function exportBackup() {
   const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
   const url = URL.createObjectURL(blob); const a = document.createElement("a");
   a.href = url; a.download = "chess-master-backup.json"; document.body.appendChild(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000); $("backupStatus").textContent = "Kopia postępu została przygotowana.";
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  $("backupStatus").textContent = `Kopia v${payload.schema} przygotowana · ${payload.history.length} partii.`;
 }
 async function importBackup(file) {
   if (!file) return;
+  const keys = [STORE, HISTORY, APPEARANCE, "chessMasterBoardView_v1", SETTINGS_KEY, SAVED_POSITIONS_KEY, REWARD_KEY, "chessMasterTactics_v1", ACTIVE_GAME_KEY];
+  const previous = Object.fromEntries(keys.map(key => [key, localStorage.getItem(key)]));
   try {
+    if (file.size > 10 * 1024 * 1024) throw new Error("Plik kopii jest za duży (limit 10 MB).");
     const data = JSON.parse(await file.text());
-    if (!data || ![1, 2].includes(data.schema) || !data.rating || !Array.isArray(data.history)) throw new Error("Nieprawidłowy format kopii.");
+    if (!data || ![1, 2, 3].includes(data.schema) || !data.rating || typeof data.rating !== "object" || !Array.isArray(data.history)) throw new Error("Nieprawidłowy format kopii.");
+    if (data.history.length > 200 || data.history.some(item => !item || typeof item !== "object" || (item.pgn != null && (typeof item.pgn !== "string" || item.pgn.length > 50000)))) throw new Error("Historia partii w kopii ma nieprawidłowy format.");
     const r = data.rating;
-    for (const key of ["rating", "games", "wins", "draws", "losses"]) if (!Number.isFinite(Number(r[key])) || Number(r[key]) < 0) throw new Error("Kopia zawiera nieprawidłowe statystyki.");
+    for (const key of ["rating", "games", "wins", "draws", "losses"]) {
+      const value = Number(r[key]);
+      if (!Number.isFinite(value) || value < 0 || value > 10000000) throw new Error("Kopia zawiera nieprawidłowe statystyki.");
+    }
+    if (Number(r.wins) + Number(r.draws) + Number(r.losses) > Number(r.games)) throw new Error("Statystyki wyników nie zgadzają się z liczbą partii.");
+    if (r.log != null && (!Array.isArray(r.log) || r.log.length > 500)) throw new Error("Dziennik ELO w kopii jest nieprawidłowy.");
+    if (data.boardView != null && !["2d", "3d"].includes(data.boardView)) throw new Error("Nieprawidłowy tryb planszy w kopii.");
+    if (data.appearance != null) {
+      const a = data.appearance;
+      if (typeof a !== "object" || !["marble", "wood", "obsidian", "glass", "tournament", "neon"].includes(a.board) || !["staunton", "modern", "luxury", "fantasy"].includes(a.pieces) || !["free", "fixed"].includes(a.camera)) throw new Error("Ustawienia wyglądu w kopii są nieprawidłowe.");
+    }
+    if (data.settings != null && (typeof data.settings !== "object" || typeof data.settings.sound !== "boolean" || typeof data.settings.animations !== "boolean" || !Number.isFinite(Number(data.settings.volume)) || Number(data.settings.volume) < 0 || Number(data.settings.volume) > 100)) throw new Error("Ustawienia dźwięku w kopii są nieprawidłowe.");
+    if (data.savedPositions != null) {
+      if (!Array.isArray(data.savedPositions) || data.savedPositions.length > 30 || data.savedPositions.some(item => !item || typeof item.fen !== "string" || item.fen.length > 200)) throw new Error("Zapisane pozycje w kopii są nieprawidłowe.");
+      for (const item of data.savedPositions) { const position = new Chess(); position.load(item.fen); }
+    }
+    if (data.tactics != null && (!Array.isArray(data.tactics) || data.tactics.length > 500 || data.tactics.some(n => !Number.isInteger(n) || n < 0 || n > 10000))) throw new Error("Postęp zadań w kopii jest nieprawidłowy.");
+    if (data.rewards != null) {
+      const rewardData = data.rewards;
+      if (typeof rewardData !== "object" || !Number.isFinite(Number(rewardData.coins)) || Number(rewardData.coins) < 0 || Number(rewardData.coins) > 10000000 || !Number.isFinite(Number(rewardData.xp)) || Number(rewardData.xp) < 0 || Number(rewardData.xp) > 10000000 || !Array.isArray(rewardData.owned) || !Array.isArray(rewardData.claimed) || rewardData.owned.length > 200 || rewardData.claimed.length > 50 || [...rewardData.owned, ...rewardData.claimed].some(value => typeof value !== "string" || value.length > 80)) throw new Error("Dane nagród w kopii są nieprawidłowe.");
+      if (rewardData.progress != null && (typeof rewardData.progress !== "object" || ["moves", "games", "tactics"].some(key => rewardData.progress[key] != null && (!Number.isFinite(Number(rewardData.progress[key])) || Number(rewardData.progress[key]) < 0 || Number(rewardData.progress[key]) > 100000)))) throw new Error("Postęp wyzwań w kopii jest nieprawidłowy.");
+    }
+    if (data.activeGame != null) {
+      if (typeof data.activeGame !== "object" || typeof data.activeGame.fen !== "string" || !Array.isArray(data.activeGame.timeline) || data.activeGame.timeline.length < 1 || data.activeGame.timeline.length > 300) throw new Error("Zapis bieżącej partii jest nieprawidłowy.");
+      const checkPosition = new Chess(); checkPosition.load(data.activeGame.fen);
+      for (const item of data.activeGame.timeline) {
+        if (!item || typeof item.fen !== "string" || item.fen.length > 200) throw new Error("Historia bieżącej partii jest nieprawidłowa.");
+        const timelinePosition = new Chess(); timelinePosition.load(item.fen);
+      }
+      if (data.activeGame.timeline[data.activeGame.timeline.length - 1].fen !== data.activeGame.fen) throw new Error("Pozycja końcowa nie zgadza się z zapisem bieżącej partii.");
+    }
     if (!confirm("Przywrócić kopię? Zastąpi ona obecne ELO, historię i ustawienia.")) return;
-    ratingData = { rating:1200, peakRating:1200, games:0, wins:0, draws:0, losses:0, currentWinStreak:0, bestWinStreak:0, log:[], ...r };
-    ratingData.log = Array.isArray(r.log) ? r.log : [];
-    localStorage.setItem(STORE, JSON.stringify(ratingData));
-    localStorage.setItem(HISTORY, JSON.stringify(data.history.slice(0, 200)));
-    if (data.appearance && typeof data.appearance === "object") localStorage.setItem(APPEARANCE, JSON.stringify(data.appearance));
-    if (data.boardView === "2d" || data.boardView === "3d") localStorage.setItem("chessMasterBoardView_v1", JSON.stringify(data.boardView));
-    if (data.settings && typeof data.settings === "object") localStorage.setItem(SETTINGS_KEY, JSON.stringify(data.settings));
-    if (Array.isArray(data.savedPositions)) localStorage.setItem(SAVED_POSITIONS_KEY, JSON.stringify(data.savedPositions.slice(0, 30)));
-    if (data.rewards && typeof data.rewards === "object") localStorage.setItem(REWARD_KEY, JSON.stringify(data.rewards));
-    if (Array.isArray(data.tactics)) localStorage.setItem("chessMasterTactics_v1", JSON.stringify(data.tactics));
-    if (data.activeGame && typeof data.activeGame === "object") localStorage.setItem(ACTIVE_GAME_KEY, JSON.stringify(data.activeGame));
+    try {
+      ratingData = { rating:1200, peakRating:1200, games:0, wins:0, draws:0, losses:0, currentWinStreak:0, bestWinStreak:0, log:[], ...r };
+      ratingData.log = Array.isArray(r.log) ? r.log.slice(0, 500) : [];
+      localStorage.setItem(STORE, JSON.stringify(ratingData));
+      localStorage.setItem(HISTORY, JSON.stringify(data.history.slice(0, 200)));
+      if (data.appearance) localStorage.setItem(APPEARANCE, JSON.stringify(data.appearance));
+      if (data.boardView) localStorage.setItem("chessMasterBoardView_v1", JSON.stringify(data.boardView));
+      if (data.settings) localStorage.setItem(SETTINGS_KEY, JSON.stringify(data.settings));
+      if (Array.isArray(data.savedPositions)) localStorage.setItem(SAVED_POSITIONS_KEY, JSON.stringify(data.savedPositions));
+      if (data.rewards && typeof data.rewards === "object") localStorage.setItem(REWARD_KEY, JSON.stringify(data.rewards));
+      if (Array.isArray(data.tactics)) localStorage.setItem("chessMasterTactics_v1", JSON.stringify(data.tactics));
+      if (data.activeGame && typeof data.activeGame === "object") localStorage.setItem(ACTIVE_GAME_KEY, JSON.stringify(data.activeGame));
+    } catch (writeError) {
+      for (const key of keys) { if (previous[key] == null) localStorage.removeItem(key); else localStorage.setItem(key, previous[key]); }
+      throw new Error("Nie udało się zapisać kopii. Poprzednie dane zostały przywrócone.");
+    }
     appearance = safeAppearance(); boardView = safeGet("chessMasterBoardView_v1", "3d");
     gameSettings = loadGameSettings(); rewards = rewardState();
-    renderRating(); renderHistory(); renderSavedPositions(); renderRewards(); setupGameSettings(); render(); $("backupStatus").textContent = "Kopia przywrócona. Odświeżenie aplikacji zastosuje wszystkie ustawienia.";
+    renderRating(); renderHistory(); renderSavedPositions(); renderRewards(); setupGameSettings(); render();
+    $("backupStatus").textContent = "Kopia przywrócona. Odśwież aplikację, aby zastosować wszystkie ustawienia.";
   } catch (error) { $("backupStatus").textContent = "Nie udało się przywrócić kopii: " + error.message; }
 }
 
@@ -966,14 +1199,44 @@ $("savedPositions")?.addEventListener("click", event => {
 });
 
 function renderTabs() {
-  document.querySelectorAll("[data-tab]").forEach(button => {
-    button.addEventListener("click", () => {
-      const tab = button.dataset.tab;
-      document.querySelectorAll("[data-tab]").forEach(item => item.classList.toggle("active", item === button));
-      ["play", "progress", "about"].forEach(id => $(id).classList.toggle("hidden", id !== tab));
+  const destinations = ["home", "play", "progress", "about", "shop", "analysis", "settings", "online"];
+  const settingsScreen = $("settings"), shopScreen = $("shop");
+  const settingsPanel = $("settingsPanel");
+  const enginePanel = $("engineState")?.closest(".panel");
+  const rewardsPanel = $("rewardsPanel");
+  const appearancePanel = $("appearancePanel");
+  if (appearancePanel && settingsScreen && appearancePanel.parentElement !== settingsScreen) settingsScreen.append(appearancePanel);
+  if (settingsPanel && settingsScreen && settingsPanel.parentElement !== settingsScreen) settingsScreen.append(settingsPanel);
+  if (enginePanel && settingsScreen && enginePanel.parentElement !== settingsScreen) settingsScreen.append(enginePanel);
+  if (rewardsPanel && shopScreen && rewardsPanel.parentElement !== shopScreen) shopScreen.append(rewardsPanel);
+  function show(tab) {
+    if (!destinations.includes(tab)) tab = "home";
+    destinations.forEach(id => $(id)?.classList.toggle("hidden", id !== tab));
+    document.querySelectorAll("[data-tab]").forEach(item => {
+      const active = item.dataset.tab === tab;
+      item.classList.toggle("active", active);
+      item.setAttribute("aria-pressed", active ? "true" : "false");
     });
-  });
+    if (tab === "play") requestAnimationFrame(() => { window.dispatchEvent(new Event("resize")); board3D?.resize(); });
+    if (tab === "home") {
+      const r = Number($("rating")?.textContent || 1200), g = Number($("played")?.textContent || 0), w = Number($("winRate")?.textContent?.replace("%", "") || 0);
+      if($("homeRating")) $("homeRating").textContent = r;
+      if($("homePlayed")) $("homePlayed").textContent = g;
+      if($("homeWinRate")) $("homeWinRate").textContent = w + "%";
+    }
+    if(tab === "shop"){
+      if($("shopCoins")) $("shopCoins").textContent=rewards.coins;
+      if($("shopXP")) $("shopXP").textContent=rewards.xp;
+      if($("shopOwned")) $("shopOwned").textContent=rewards.owned.length;
+      renderRewards();
+    }
+    window.scrollTo({top:0,behavior:"instant"});
+  }
+  document.querySelectorAll("[data-tab]").forEach(button => button.addEventListener("click", () => show(button.dataset.tab)));
+  updateOpponentInfo();
+  show("home");
 }
+
 function showFatalError(error) {
   console.error("CHESS MASTER:", error);
   const status = $("status");
@@ -987,45 +1250,71 @@ const REWARD_KEY = "chessMasterRewards_v1";
 const SHOP_ITEMS = [
   {id:"frame_gold",name:"Złota ramka profilu",cost:80,desc:"Ekskluzywna ozdoba profilu"},
   {id:"title_tactician",name:"Tytuł: Taktyk",cost:120,desc:"Tytuł kolekcjonerski"},
-  {id:"victory_spark",name:"Efekt zwycięstwa",cost:160,desc:"Efekt kosmetyczny po wygranej"}
+  {id:"victory_spark",name:"Efekt zwycięstwa: iskry",cost:160,desc:"Ekskluzywny efekt po wygranej"},
+  {id:"title_grandmaster",name:"Tytuł: Pretendent",cost:220,desc:"Kolekcjonerski tytuł profilu"},
+  {id:"frame_obsidian",name:"Ramka: Obsydian",cost:260,desc:"Ciemna ramka profilu"},
+  {id:"victory_crown",name:"Efekt zwycięstwa: korona",cost:320,desc:"Złoty motyw zwycięstwa"},
+  {id:"interface_royal",name:"Motyw interfejsu: Królewski",cost:400,desc:"Ekskluzywny akcent kolorystyczny"},
+  {id:"piece_set_royal",name:"Zestaw figur: Królewski",cost:480,desc:"Ekskluzywna nagroda kolekcjonerska"}
 ];
 function rewardState(){
   const now=new Date();const today=`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,"0")}-${String(now.getDate()).padStart(2,"0")}`;
   let state=safeGet(REWARD_KEY,null);
   if(!state||typeof state!=="object") state={coins:0,xp:0,owned:[],claimed:[],date:today,progress:{moves:0,games:0}};
-  if(state.date!==today){state.date=today;state.progress={moves:0,games:0};state.claimed=[];}
+  if(state.date!==today){state.date=today;state.progress={moves:0,games:0,tactics:0};state.claimed=[];}
   state.coins=Number(state.coins)||0;state.xp=Number(state.xp)||0;
   if(!Array.isArray(state.owned))state.owned=[];
   if(!Array.isArray(state.claimed))state.claimed=[];
   if(!state.progress || typeof state.progress!=="object")state.progress={moves:0,games:0};
   state.progress.moves=Math.max(0,Number(state.progress.moves)||0);
   state.progress.games=Math.max(0,Number(state.progress.games)||0);
+  state.progress.tactics=Math.max(0,Number(state.progress.tactics)||0);
   return state;
 }
 let rewards=rewardState();
 function saveRewards(){localStorage.setItem(REWARD_KEY,JSON.stringify(rewards));renderRewards();}
 function renderRewards(){
-  const tasks=$("dailyTasks"),shop=$("chessShop");if(!tasks||!shop)return;
+  const tasks=$("dailyTasks"),shop=$("chessShop"),shopPage=$("shopCatalog");if(!tasks||!shop)return;
   const defs=[
     {id:"moves",name:"Wykonaj 5 ruchów",goal:5,progress:rewards.progress.moves,reward:25,xp:40},
-    {id:"games",name:"Zakończ 1 partię",goal:1,progress:rewards.progress.games,reward:40,xp:60}
+    {id:"games",name:"Zakończ 1 partię",goal:1,progress:rewards.progress.games,reward:40,xp:60},
+    {id:"tactics",name:"Rozwiąż 1 zadanie taktyczne",goal:1,progress:rewards.progress.tactics,reward:30,xp:50}
   ];
   tasks.innerHTML=defs.map(t=>{const done=rewards.claimed.includes(t.id);return `<div class="feature"><div><strong>${t.name}</strong><p>${Math.min(t.progress,t.goal)}/${t.goal} · nagroda ${t.reward} monet i ${t.xp} XP</p></div><button type="button" data-claim="${t.id}" ${t.progress<t.goal||done?"disabled":""}>${done?"Odebrano":"Odbierz"}</button></div>`;}).join("");
   $("walletStatus").textContent=`Monety: ${rewards.coins} · XP: ${rewards.xp} · Zdobyte przedmioty: ${rewards.owned.length}`;
-  shop.innerHTML=SHOP_ITEMS.map(item=>{const owned=rewards.owned.includes(item.id);return `<div class="feature"><div><strong>${item.name}</strong><p>${item.desc} · ${item.cost} monet</p></div><button type="button" data-buy="${item.id}" ${owned||rewards.coins<item.cost?"disabled":""}>${owned?"Posiadasz":`Kup · ${item.cost}`}</button></div>`;}).join("");
+  const shopMarkup=SHOP_ITEMS.map(item=>{const owned=rewards.owned.includes(item.id);return `<div class="feature"><div><strong>${item.name}</strong><p>${item.desc} · ${item.cost} monet</p></div><button type="button" data-buy="${item.id}" ${owned||rewards.coins<item.cost?"disabled":""}>${owned?"Posiadasz":`Kup · ${item.cost}`}</button></div>`;}).join("");
+  shop.innerHTML=shopMarkup;
+  if(shopPage) shopPage.innerHTML=`<div class="section-title">Dzisiejsze wyzwania</div>${tasks.innerHTML}<div class="section-title">Przedmioty do zdobycia</div>${shopMarkup}`;
+  if($("shopCoins")) $("shopCoins").textContent=rewards.coins;
+  if($("shopXP")) $("shopXP").textContent=rewards.xp;
+  if($("shopOwned")) $("shopOwned").textContent=rewards.owned.length;
 }
 function progressRewardTask(kind){
   if(kind==="move")rewards.progress.moves=Math.min(5,(Number(rewards.progress.moves)||0)+1);
   if(kind==="game")rewards.progress.games=Math.min(1,(Number(rewards.progress.games)||0)+1);
+  if(kind==="tactic")rewards.progress.tactics=Math.min(1,(Number(rewards.progress.tactics)||0)+1);
   saveRewards();
 }
 $("dailyTasks")?.addEventListener("click",event=>{
   const id=event.target.closest("[data-claim]")?.dataset.claim;if(!id||rewards.claimed.includes(id))return;
-  const reward=id==="moves"?25:40,xp=id==="moves"?40:60,goal=id==="moves"?5:1;
+  const config={moves:{reward:25,xp:40,goal:5},games:{reward:40,xp:60,goal:1},tactics:{reward:30,xp:50,goal:1}}[id];
+  if(!config)return;
+  const {reward,xp,goal}=config;
   if((Number(rewards.progress[id])||0)<goal)return;
   rewards.claimed.push(id);rewards.coins+=reward;rewards.xp+=xp;saveRewards();
 });
 $("chessShop")?.addEventListener("click",event=>{
+  const id=event.target.closest("[data-buy]")?.dataset.buy,item=SHOP_ITEMS.find(x=>x.id===id);
+  if(!item||rewards.owned.includes(id)||rewards.coins<item.cost)return;
+  rewards.coins-=item.cost;rewards.owned.push(id);saveRewards();
+});
+$("shopCatalog")?.addEventListener("click",event=>{
+  const claimId=event.target.closest("[data-claim]")?.dataset.claim;
+  if(claimId && !rewards.claimed.includes(claimId)){
+    const config={moves:{reward:25,xp:40,goal:5},games:{reward:40,xp:60,goal:1},tactics:{reward:30,xp:50,goal:1}}[claimId];
+    if(config&&(Number(rewards.progress[claimId])||0)>=config.goal){rewards.claimed.push(claimId);rewards.coins+=config.reward;rewards.xp+=config.xp;saveRewards();}
+    return;
+  }
   const id=event.target.closest("[data-buy]")?.dataset.buy,item=SHOP_ITEMS.find(x=>x.id===id);
   if(!item||rewards.owned.includes(id)||rewards.coins<item.cost)return;
   rewards.coins-=item.cost;rewards.owned.push(id);saveRewards();
@@ -1045,6 +1334,7 @@ try {
   $("backupImport").addEventListener("change", event => importBackup(event.target.files?.[0]));
   $("hint").addEventListener("click", showHint);
   $("analyzeGame").addEventListener("click", analyzeGame);
+  $("exportPgnButton")?.addEventListener("click", exportCurrentPGN);
   $("restart").addEventListener("click", newGame);
   $("flip").addEventListener("click", flipBoard);
   $("rotateCamera")?.addEventListener("click", () => {
@@ -1066,6 +1356,7 @@ try {
   });
   $("resign").addEventListener("click", resignGame);
   $("clearHistory").addEventListener("click", clearHistory);
+  $("exportAllHistory")?.addEventListener("click", exportAllHistory);
   $("play").addEventListener("click", () => {
     if (!gameRated && chess.history().length === 0) {
       if (!trainingMode) startClock("w");

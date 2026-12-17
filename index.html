@@ -15,7 +15,9 @@ header{display:flex;align-items:center;justify-content:space-between;margin:3px 
 .tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin:0 0 11px}.tab{padding:10px 5px;font-size:12px;font-weight:750;border-radius:11px;background:#172634;border:1px solid var(--line);color:#c4d0d7}.tab.active{background:linear-gradient(135deg,#e4c47f,#bd9450);color:#17212a;border-color:transparent}
 .panel{background:linear-gradient(145deg,#192a38,#111d28);border:1px solid var(--line);border-radius:18px;padding:13px;margin:10px 0;box-shadow:0 12px 30px #0003}.row{display:flex;gap:9px;align-items:center;flex-wrap:wrap}.field{flex:1;min-width:135px}label,.eyebrow{display:block;color:var(--muted);font-size:10px;letter-spacing:1.35px;font-weight:800;margin:0 0 6px;text-transform:uppercase}select,button{font:inherit;border-radius:11px;border:1px solid #3b5263;background:#203342;color:var(--text);padding:10px 11px}select{width:100%;min-height:43px}button{cursor:pointer;transition:transform .12s,border-color .12s}button:active{transform:scale(.98)}button.primary{background:linear-gradient(135deg,#e4c47f,#bd9450);color:#17212a;border:0;font-weight:850}button:disabled{opacity:.38;cursor:not-allowed}.small{font-size:12px;padding:8px 10px}.muted{color:var(--muted)}.hint{font-size:11px;color:var(--muted);margin-top:7px}
 #status{font-weight:800;font-size:15px;margin:0 0 10px;color:var(--gold2)}.board-shell{padding:10px 10px 13px;background:linear-gradient(145deg,#435c69,#1a2b36);border:1px solid #526b76;border-radius:15px;box-shadow:0 15px 26px #0006;perspective:1000px}.board-tilt{width:100%;max-width:620px;margin-inline:auto;transform:rotateX(2deg);transform-origin:center 60%;transition:transform .25s}#board{position:relative;display:grid;grid-template-columns:repeat(8,minmax(0,1fr));grid-template-rows:repeat(8,minmax(0,1fr));width:100%;max-width:min(100%,620px);margin-inline:auto;aspect-ratio:1;border:1px solid #0b151d;border-radius:8px;overflow:hidden;touch-action:none;box-shadow:0 8px 15px #0006;background:#111b25}
-#board>.square{width:100%;height:100%;aspect-ratio:auto;min-width:0;min-height:0}.square{position:relative;border:0;border-radius:0;padding:0;display:grid;place-items:center;aspect-ratio:1;min-width:0;min-height:0}.square.light{background:var(--light)}.square.dark{background:var(--dark)}.square.selected{box-shadow:inset 0 0 0 3px #ffd45e;z-index:1}.square.in-check{background:#a83232!important;box-shadow:inset 0 0 0 4px #ff5b55;animation:checkPulse .85s ease-in-out infinite alternate}@keyframes checkPulse{from{filter:brightness(.92)}to{filter:brightness(1.3)}}.square.target:after{content:"";position:absolute;width:25%;height:25%;border-radius:50%;background:#102b2b66}.square.target:has(.piece):after{width:88%;height:88%;background:transparent;border:4px solid #e8bc5caa}.square.last{box-shadow:inset 0 0 0 3px #e2bd7280}.piece{width:88%;height:88%;filter:drop-shadow(0 2px 1px #0006);pointer-events:none}.coords{position:absolute;font-size:clamp(7px,1.8vw,10px);font-weight:850;opacity:.72;pointer-events:none}.coord-rank{left:3px;top:1px}.coord-file{right:3px;bottom:0}.light .coords{color:#65786c}.dark .coords{color:#eee4cf}
+#board>.square{width:100%;height:100%;aspect-ratio:auto;min-width:0;min-height:0}.square{position:relative;border:0;border-radius:0;padding:0;display:grid;place-items:center;aspect-ratio:1;min-width:0;min-height:0}.square.light{background:var(--light)}.square.dark{background:var(--dark)}
+#board[data-board-theme="wood"]{--light:#e3c69a;--dark:#815333}#board[data-board-theme="obsidian"]{--light:#aeb8c5;--dark:#202a39}#board[data-board-theme="glass"]{--light:#c8e8ec;--dark:#527e8d}#board[data-board-theme="tournament"]{--light:#e9e1c9;--dark:#6d8d78}#board[data-board-theme="neon"]{--light:#b9d8ed;--dark:#344a91}#board[data-board-theme="marble"]{--light:#e8e3d8;--dark:#555b62}
+#board[data-piece-style="modern"] .piece{filter:drop-shadow(0 1px 1px #0007) saturate(.72);transform:scale(.91)}#board[data-piece-style="luxury"] .piece{filter:drop-shadow(0 2px 2px #0009) sepia(.35) saturate(1.45)}#board[data-piece-style="fantasy"] .piece{filter:drop-shadow(0 2px 2px #0009) hue-rotate(18deg) saturate(1.35);transform:scale(1.04)}.square.selected{box-shadow:inset 0 0 0 3px #ffd45e;z-index:1}.square.in-check{background:#a83232!important;box-shadow:inset 0 0 0 4px #ff5b55;animation:checkPulse .85s ease-in-out infinite alternate}@keyframes checkPulse{from{filter:brightness(.92)}to{filter:brightness(1.3)}}.square.target:after{content:"";position:absolute;width:25%;height:25%;border-radius:50%;background:#102b2b66}.square.target:has(.piece):after{width:88%;height:88%;background:transparent;border:4px solid #e8bc5caa}.square.last{box-shadow:inset 0 0 0 3px #e2bd7280}.piece{width:88%;height:88%;filter:drop-shadow(0 2px 1px #0006);pointer-events:none}.coords{position:absolute;font-size:clamp(7px,1.8vw,10px);font-weight:850;opacity:.72;pointer-events:none}.coord-rank{left:3px;top:1px}.coord-file{right:3px;bottom:0}.light .coords{color:#65786c}.dark .coords{color:#eee4cf}
 .board-shell{width:100%;}.board-shell canvas{display:block}#board:has(>canvas){display:block;position:relative;isolation:isolate}#board>canvas{position:absolute!important;inset:0!important;display:block;width:100%!important;height:100%!important;aspect-ratio:auto!important;max-width:none!important;max-height:none!important}.board-meta{display:flex;justify-content:space-between;align-items:center;margin-top:9px;color:var(--muted);font-size:12px}#thinking{color:var(--gold2);font-weight:700;text-align:right}.clockrow{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 9px}.clock{padding:8px 11px;border-radius:11px;background:#0d1822;border:1px solid #304554}.clock span{display:block;font-size:9px;color:var(--muted);letter-spacing:1px;text-transform:uppercase}.clock strong{font-size:20px;font-variant-numeric:tabular-nums}.actions button{flex:1;min-width:80px}.section-title{font-size:13px;font-weight:850;letter-spacing:.4px;margin:13px 0 7px}#moves{max-height:125px;overflow:auto;line-height:1.9;word-break:break-word;color:#c4d0d7;font-variant-numeric:tabular-nums}
 .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}.stat{background:#0d1822;border:1px solid #2a3d4c;border-radius:12px;padding:10px}.stat strong{display:block;font-size:21px;color:var(--gold2);font-variant-numeric:tabular-nums}.stat span{font-size:9px;color:var(--muted);text-transform:uppercase;letter-spacing:1px}
 .feature{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-bottom:1px solid #293b48}.feature:last-child{border:0}.feature .ico{font-size:21px;width:30px;text-align:center}.feature strong{display:block;font-size:13px}.feature p{margin:2px 0 0;color:var(--muted);font-size:11px}.hidden{display:none!important}.badge{display:inline-block;font-size:9px;color:#17212a;background:var(--gold);padding:3px 7px;border-radius:20px;font-weight:900;letter-spacing:.6px}
@@ -25,51 +27,189 @@ header{display:flex;align-items:center;justify-content:space-between;margin:3px 
 .no-animations *{animation:none!important;transition:none!important;scroll-behavior:auto!important}
 #gameBoardPanel:fullscreen{background:#090f18;padding:12px;overflow:auto;display:flex;flex-direction:column;justify-content:center}#gameBoardPanel:fullscreen .board-shell{width:min(96vw,calc(100vh - 190px));max-width:760px;margin:0 auto}#gameBoardPanel:fullscreen #board{max-width:none}#gameBoardPanel:fullscreen .board-tilt{max-width:none}#gameBoardPanel:fullscreen .board-meta{max-width:760px;width:100%;margin:10px auto 0}@media(max-width:420px){main{padding-left:8px;padding-right:8px}.board-shell{padding:6px}.panel{padding:10px}.actions{gap:6px}.actions button{min-width:68px;padding:9px 7px;font-size:12px}}
 .lesson-board{display:grid;grid-template-columns:repeat(8,1fr);width:min(100%,360px);margin:12px auto;border:2px solid #806b49;border-radius:8px;overflow:hidden;aspect-ratio:1}.lesson-square{display:grid;place-items:center;aspect-ratio:1;font-size:clamp(16px,5vw,28px);position:relative}.lesson-square:nth-child(16n+1),.lesson-square:nth-child(16n+3),.lesson-square:nth-child(16n+5),.lesson-square:nth-child(16n+7),.lesson-square:nth-child(16n+10),.lesson-square:nth-child(16n+12),.lesson-square:nth-child(16n+14),.lesson-square:nth-child(16n+16){background:#668276}.lesson-square:nth-child(16n+2),.lesson-square:nth-child(16n+4),.lesson-square:nth-child(16n+6),.lesson-square:nth-child(16n+8),.lesson-square:nth-child(16n+9),.lesson-square:nth-child(16n+11),.lesson-square:nth-child(16n+13),.lesson-square:nth-child(16n+15){background:#e9dfc9}.lesson-square.guide{box-shadow:inset 0 0 0 3px #ffd45e}.lesson-piece{filter:drop-shadow(0 2px 2px #0008)}.lesson-square{border:0;cursor:pointer;color:#17221e}.lesson-square.white-piece{color:#fff;text-shadow:0 1px 3px #000,0 0 2px #000}.lesson-square.black-piece{color:#171717;text-shadow:0 1px 1px #fff6}.lesson-square.lesson-target{box-shadow:inset 0 0 0 3px #ffd45e;background-image:radial-gradient(circle,#ffd45e99 0 18%,transparent 20%)}.lesson-square:focus-visible{outline:3px solid #ffd45e;outline-offset:-3px}
+
+.app-nav{display:flex;gap:7px;position:sticky;top:0;z-index:20;padding:7px 0;background:#0b141ef2;backdrop-filter:blur(14px);border-bottom:1px solid #344858;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:thin}
+.app-nav .tab{flex:0 0 auto;min-width:82px;font-size:11px;padding:10px 9px;white-space:nowrap}
+.app-nav .tab.active{box-shadow:0 3px 14px #d9ad5e35}
+.screen-heading{padding:8px 3px 4px}
+.home-screen .hero{border-color:#806b49;box-shadow:0 16px 38px #0005}
+.home-tile{min-height:120px}
+.home-tile b{font-size:25px;color:var(--gold2)}
+.opponent-pick{min-height:58px}
+@media(min-width:650px){.app-nav{justify-content:center;overflow:visible}.app-nav .tab{flex:1;max-width:130px}}.home-screen h2,.screen-heading h2{color:var(--gold2);font-size:25px;margin:5px 0}.hero{padding:20px;background:linear-gradient(135deg,#263c49,#121e29 70%)}.home-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.home-tile{min-height:112px;text-align:left;display:flex;flex-direction:column;align-items:flex-start;gap:5px;padding:15px;background:linear-gradient(145deg,#1b2e3c,#101b25);border:1px solid #344958;border-radius:16px}.home-tile b{font-size:23px;color:var(--gold)}.home-tile strong{font-size:14px}.home-tile small{font-size:11px;color:var(--muted)}.home-tile.primary{background:linear-gradient(135deg,#e4c47f,#bd9450);color:#18232c}.home-tile.primary b,.home-tile.primary small{color:#26323a}.screen-heading{padding:10px 3px}.app-nav .tab.active{box-shadow:0 3px 14px #d9ad5e44}@media(max-width:390px){.app-nav .tab{font-size:9px;padding:9px 1px}.app-nav{gap:3px}.home-grid{gap:7px}}
+
+/* v5 integrated navigation and opponent profiles */
+.screen-heading{padding:12px 3px 4px}.screen-heading h2{font-size:25px;margin:4px 0;color:var(--gold2)}
+.opponent-card{display:flex;align-items:center;gap:13px;padding:13px;margin-top:10px;border:1px solid #465767;border-radius:15px;background:linear-gradient(120deg,#223747,#111d28)}
+.opponent-avatar{width:66px;height:66px;flex:0 0 66px;border-radius:18px;display:grid;place-items:center;overflow:hidden;border:1px solid #d6b66e88;box-shadow:inset 0 0 20px #0005,0 5px 16px #0005}.opponent-avatar img{width:100%;height:100%;object-fit:cover}.opponent-pick .mini-avatar{overflow:hidden}.opponent-pick .mini-avatar img{width:100%;height:100%;object-fit:cover;display:block}
+.opponent-card strong{display:block;color:var(--gold2);font-size:16px}.opponent-card p{margin:3px 0 0;color:var(--muted);font-size:11px}
+.opponent-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin-top:10px}.opponent-pick{display:flex;align-items:center;gap:8px;text-align:left;padding:8px;background:#10202b;border:1px solid #344958;border-radius:11px;min-width:0}.opponent-pick.active{border-color:var(--gold);background:#263746}.opponent-pick .mini-avatar{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;font-size:19px;flex:0 0 34px}.opponent-pick b{display:block;font-size:11px}.opponent-pick small{display:block;color:var(--muted);font-size:9px}
+.settings-group{padding:13px;border:1px solid var(--line);border-radius:14px;background:#101c27;margin:10px 0}.settings-group h3{margin:0 0 9px;color:var(--gold2);font-size:14px}.screen-actions{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}.screen-actions button{flex:1;min-width:115px}
+@media(max-width:390px){.opponent-avatar{width:54px;height:54px;flex-basis:54px}.opponent-grid{gap:5px}.opponent-pick{padding:6px}.opponent-pick .mini-avatar{width:29px;height:29px;flex-basis:29px}}
+
+
+/* CHESS MASTER — premium visual refinement */
+:root{--bg:#070a10;--panel:#111722;--panel2:#171f2b;--line:#3a3326;--gold:#d8b46b;--gold2:#f5dfaa;--muted:#9ba6b2;--text:#f7f3e9;--accent:#c89b4b}
+body{background:radial-gradient(ellipse at 50% -24%,#5a482a 0,#20212a 24%,#0b1019 58%,#06090e 100%);background-attachment:fixed}
+header{padding:9px 10px;border:1px solid #55462d;border-radius:18px;background:linear-gradient(115deg,#171b23eF,#0d121beF);box-shadow:0 12px 34px #0008,inset 0 1px #ffffff12}
+.logo{background:linear-gradient(145deg,#5b4829,#171a20 72%);border-color:#b18b4d;box-shadow:0 0 0 3px #d8b46b12,0 8px 24px #0009}
+h1{ text-shadow:0 2px 18px #d8b46b35}
+.panel{background:linear-gradient(145deg,#1b2431f5,#0e141ef7);border-color:#4a3e2c;box-shadow:0 15px 38px #0007,inset 0 1px #ffffff0b}
+.tabs{grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}
+.tab{position:relative;min-height:43px;background:linear-gradient(145deg,#1c2633,#101721);border-color:#3a3b3b;box-shadow:0 4px 12px #0004}
+.tab.active{background:linear-gradient(135deg,#f3d99e,#bd9148);box-shadow:0 5px 18px #c79d4b35;color:#17140f}
+.home-tile{position:relative;background:linear-gradient(145deg,#202a37,#111821);border:1px solid #51432d;box-shadow:0 9px 24px #0005,inset 0 1px #ffffff0b}
+.home-tile b{color:var(--gold2);text-shadow:0 0 18px #d8b46b40}
+.hero{background:radial-gradient(ellipse at 85% 0,#6a512533,transparent 52%),linear-gradient(145deg,#202a37,#0e141d);border-color:#8b7040}
+.hero h2,.screen-heading h2{color:#f3dba7;letter-spacing:.3px}
+.stat{background:linear-gradient(145deg,#151e29,#0a1018);border-color:#51432d}
+button{border-color:#514632}
+button:not(:disabled):hover{border-color:#c8a35d;filter:brightness(1.07)}
+.soon-pill{display:inline-block;margin-left:4px;padding:2px 6px;border-radius:20px;border:1px solid #a98649;background:#4b3920;color:#f5d99e;font-size:8px;font-weight:900;letter-spacing:.8px;vertical-align:middle}
+.online-coming{min-height:300px;text-align:center;padding:30px 20px;background:radial-gradient(ellipse at 50% 0,#8c6b302b,transparent 60%),linear-gradient(145deg,#1b2532,#0b111a);border-color:#8a7043;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.online-emblem{width:76px;height:76px;border:1px solid #c9a45f;border-radius:50%;display:grid;place-items:center;color:#f1d59a;font-size:44px;box-shadow:0 0 0 8px #d8b46b12,0 0 38px #d8b46b25;margin:5px auto 18px}
+.online-coming h2{margin:8px 0;color:#f4dfb2;font-size:23px}
+.online-coming p{max-width:440px;color:#aeb8c2;font-size:13px}
+.online-status{margin:13px 0 8px;color:#d9bd83;font-size:10px;font-weight:900;letter-spacing:1.5px}
+.status-dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:#c9a45f;box-shadow:0 0 10px #d8b46b;margin-right:7px}
+.soon-large{display:inline-block;padding:8px 20px;border:1px solid #9c7c45;border-radius:30px;background:linear-gradient(135deg,#49381f,#211b14);color:#f4dba4;font-size:12px;font-weight:950;letter-spacing:2px}
+@media(max-width:390px){.tabs{grid-template-columns:repeat(3,minmax(0,1fr))}.tab{font-size:11px;padding:9px 3px}}
+/* v35 — spójne wykończenie premium i wygoda obsługi dotykowej */
+:where(button,select,input,[tabindex]):focus-visible{outline:2px solid #f1d18d;outline-offset:3px;box-shadow:0 0 0 5px #d8b46b22}
+.app-nav{scrollbar-width:thin;scrollbar-color:#80683d #111722}
+.app-nav::-webkit-scrollbar{height:4px}.app-nav::-webkit-scrollbar-track{background:#111722;border-radius:8px}.app-nav::-webkit-scrollbar-thumb{background:#80683d;border-radius:8px}
+.tab{white-space:nowrap;letter-spacing:.1px}.tab.active{position:relative}.tab.active:after{content:"";position:absolute;left:22%;right:22%;bottom:3px;height:2px;border-radius:3px;background:#fff0c8}
+.home-tile{min-height:112px;border-radius:17px;padding:15px;text-align:left;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:4px;transition:transform .16s ease,border-color .16s ease,box-shadow .16s ease}
+.home-tile strong{font-size:14px;letter-spacing:.15px}.home-tile small{font-size:10px;color:#aab4bf;line-height:1.35}.home-tile:focus-visible,.home-tile:hover{transform:translateY(-2px);border-color:#b38d50;box-shadow:0 13px 28px #0008,0 0 0 1px #d8b46b18}
+.home-tile.primary{background:radial-gradient(circle at 90% 0,#e4c47f30,transparent 55%),linear-gradient(145deg,#554326,#211d18 72%);border-color:#a98649}.home-tile.online-home-tile{background:radial-gradient(circle at 90% 0,#d8b46b20,transparent 55%),linear-gradient(145deg,#1b2633,#10151e);border-style:dashed}
+.screen-heading{padding:7px 3px 4px;margin-bottom:8px}.screen-heading h2{font-size:clamp(21px,5vw,27px);margin:2px 0 4px}.screen-heading .eyebrow{color:#c8a86b}
+.panel{backdrop-filter:blur(10px)}.stat strong{letter-spacing:-.5px}.badge,.soon-pill,.soon-large{box-shadow:inset 0 1px #ffffff18}
+button,select{min-height:42px}button.small{min-height:34px}
+@media(max-width:390px){.home-tile{min-height:102px;padding:11px}.home-tile b{font-size:20px}.home-tile strong{font-size:13px}.home-tile small{font-size:9px}}
+@media(prefers-reduced-motion:reduce){.home-tile,.tab{transition:none!important}.home-tile:hover{transform:none}}
+
+/* v38 — mobilny układ rozgrywki: większa plansza, czytelne sterowanie */
+#play .screen-heading{margin-bottom:6px}
+#gameBoardPanel{position:relative;overflow:hidden}
+#gameBoardPanel .clock{min-width:0}
+#gameBoardPanel .clock strong{font-size:clamp(18px,5vw,24px)}
+#gameBoardPanel .board-shell{padding:clamp(5px,1.8vw,10px);width:100%;}
+#gameBoardPanel .board-tilt{width:100%;max-width:620px}
+#gameBoardPanel #board{width:100%;max-width:620px}
+#play .actions{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}
+#play .actions button{min-width:0;width:100%;padding:10px 5px;font-size:12px;white-space:normal}
+#play .actions:nth-of-type(2){grid-template-columns:repeat(3,minmax(0,1fr))}
+#moves{min-height:34px;max-height:150px;padding:7px 9px;border:1px solid #293d4b;border-radius:10px;background:#0c1721}
+@media(max-width:480px){
+ main{padding-left:7px;padding-right:7px}
+ header{margin-bottom:10px}
+ .brand{gap:8px}.logo{width:39px;height:39px;font-size:24px}
+ h1{font-size:16px;letter-spacing:1.8px}.version{font-size:8px;padding:5px 7px}
+ .app-nav{top:0;padding:6px 0;gap:5px}
+ .app-nav .tab{flex:0 0 auto;min-width:72px;padding:10px 9px;font-size:11px}
+ #play .screen-heading h2{font-size:22px}
+ #play .panel{padding:9px;border-radius:15px}
+ #gameBoardPanel{padding:8px}
+ #gameBoardPanel .clock{padding:7px 9px}
+ #gameBoardPanel .clock span{font-size:8px;letter-spacing:.65px}
+ #gameBoardPanel .board-shell{padding:4px;border-radius:11px}
+ #gameBoardPanel .board-tilt{transform:none;max-width:min(100%,calc(100vw - 42px))}
+ #gameBoardPanel #board{max-width:min(100%,calc(100vw - 42px));border-radius:5px}
+ #gameBoardPanel .board-meta{font-size:10px;gap:8px}
+ #play .actions button{font-size:11px;padding:9px 3px;min-height:39px}
+ #play .actions:nth-of-type(2){margin-top:6px}
+}
+@media(max-width:360px){
+ #play .actions{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #play .actions:nth-of-type(2){grid-template-columns:repeat(3,minmax(0,1fr))}
+ .clock strong{font-size:18px}
+}
+@media(orientation:landscape) and (max-height:520px){
+ #gameBoardPanel:fullscreen{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center;gap:12px}
+ #gameBoardPanel:fullscreen .clockrow,#gameBoardPanel:fullscreen #status,#gameBoardPanel:fullscreen .row{grid-column:1/-1}
+ #gameBoardPanel:fullscreen .board-shell{grid-column:1/-1;width:min(78vh,620px);max-width:78vh}
+}
+
+
+/* v39 — premium polish: profile, shop, analysis and online */
+#online .panel,#shop .panel,#analysis .panel,#profile .panel,
+#stats .panel{border:1px solid #6f5935;background:linear-gradient(150deg,#171d26 0%,#0d131b 72%);box-shadow:0 12px 30px #0006,inset 0 1px #ffffff0b}
+#online .screen-heading .eyebrow,#shop .screen-heading .eyebrow,
+#analysis .screen-heading .eyebrow{letter-spacing:2px;text-transform:uppercase}
+#shopCatalog .feature,#chessShop .feature,
+#dailyTasks .feature{border:1px solid #55462f;border-radius:14px;background:linear-gradient(145deg,#1b222c,#10161e);box-shadow:0 8px 18px #0004}
+#shopCatalog button[data-buy],#chessShop button[data-buy]{background:linear-gradient(135deg,#d9bd7a,#98713a);color:#17130d;border:1px solid #f0d99e;font-weight:850}
+#shopCatalog button:disabled,#chessShop button:disabled{opacity:.55;filter:saturate(.55)}
+#analysis .stat,#progress .stat{background:linear-gradient(145deg,#17212c,#0d141d);border-color:#5c4a2e}
+#historyList .gameitem{border-color:#594a33;background:linear-gradient(120deg,#171f29,#0d141c)}
+#opponentGrid .panel{transition:transform .16s ease,border-color .16s ease,box-shadow .16s ease}
+#opponentGrid .panel:focus-within,#opponentGrid .panel:hover{border-color:#b89555;box-shadow:0 10px 24px #0006;transform:translateY(-1px)}
+#online .soon-large{margin:8px 0;background:linear-gradient(135deg,#4c3b20,#211a12);border-color:#c3a061;box-shadow:0 0 24px #c59c4c16,inset 0 1px #fff3}
+#online .status-dot{background:#d7b66f;box-shadow:0 0 12px #d7b66f99}
+@media(max-width:480px){
+ #shopCatalog,#chessShop,#historyList{gap:9px}
+ #shopCatalog .feature,#chessShop .feature{padding:10px;border-radius:12px}
+ #analysis .stat,#progress .stat{padding:8px}
+}
+@media(prefers-reduced-motion:reduce){
+ #opponentGrid .panel{transition:none!important}
+ #opponentGrid .panel:hover{transform:none}
+}
+
 </style>
 </head>
 <body><main>
 <header><div class="brand"><div class="logo">♛</div><div><h1>CHESS MASTER</h1><div class="sub">Think deeper · Play better</div></div></div><div class="version">VERSION 5.0 · 3D / 2D</div></header>
-<nav class="tabs"><button class="tab active" data-tab="play">♟ Gra</button><button class="tab" data-tab="progress">♜ Rozwój</button><button class="tab" data-tab="about">♛ Centrum</button></nav>
-<section id="play">
+<nav class="tabs app-nav" aria-label="Menu główne">
+<button class="tab active" data-tab="home">⌂ Start</button><button class="tab" data-tab="play">♟ Gra</button><button class="tab" data-tab="progress">♜ Profil</button><button class="tab" data-tab="about">♛ Nauka</button><button class="tab" data-tab="shop">✦ Sklep</button><button class="tab" data-tab="analysis">⌕ Analiza</button><button class="tab" data-tab="settings">⚙ Ustawienia</button><button class="tab online-tab" data-tab="online">◎ Online <span class="soon-pill">WKRÓTCE</span></button></nav>
+<section id="home" class="home-screen">
+ <div class="hero panel"><div class="eyebrow">WITAJ W CHESS MASTER</div><h2>Myśl głębiej. Graj lepiej.</h2><p class="hint">Twoje centrum szachowe — gra, trening, postępy i personalizacja w jednym miejscu.</p><div class="stats"><div class="stat"><span>Twoje ELO</span><strong id="homeRating">1200</strong></div><div class="stat"><span>Rozegrane partie</span><strong id="homePlayed">0</strong></div><div class="stat"><span>Win rate</span><strong id="homeWinRate">0%</strong></div></div></div>
+ <div class="home-grid"><button class="home-tile primary" data-tab="play"><b>♟</b><strong>Graj</strong><small>Nowa partia z komputerem</small></button><button class="home-tile" data-tab="about"><b>♛</b><strong>Centrum nauki</strong><small>Lekcje i zadania taktyczne</small></button><button class="home-tile" data-tab="progress"><b>♜</b><strong>Mój profil</strong><small>Ranking, historia, osiągnięcia</small></button><button class="home-tile" data-tab="shop"><b>✦</b><strong>Sklep</strong><small>Nagrody i przedmioty</small></button><button class="home-tile" data-tab="settings"><b>⚙</b><strong>Ustawienia</strong><small>Dźwięk i wygląd</small></button><button class="home-tile online-home-tile" data-tab="online"><b>◎</b><strong>Gra online</strong><small>Rywalizacja z innymi graczami · Wkrótce</small><span class="soon-pill">WKRÓTCE</span></button></div>
+</section>
+<section id="online" class="hidden">
+ <div class="screen-heading"><div class="eyebrow">CHESS MASTER NETWORK</div><h2>Gra online</h2><p class="hint">Rywalizuj z prawdziwymi graczami. Ta funkcja jest w przygotowaniu.</p></div>
+ <div class="panel online-coming">
+  <div class="online-emblem">◎</div>
+  <div class="eyebrow">NOWY WYMIAR RYWALIZACJI</div>
+  <h2>Twoi przeciwnicy czekają.</h2>
+  <p>Pracujemy nad trybem online, pokojami prywatnymi i dobieraniem przeciwników o podobnym poziomie.</p>
+  <div class="online-status"><span class="status-dot"></span> MODUŁ W PRZYGOTOWANIU</div>
+  <span class="soon-large">WKRÓTCE</span>
+  <p class="hint">Na ten moment możesz trenować z komputerem, rozwijać ELO i doskonalić taktykę.</p>
+ </div>
+</section>
+<section id="play" class="hidden">
+ <div class="screen-heading"><div class="eyebrow">ROZGRYWKA</div><h2>Nowa partia</h2><p class="hint">Wybierz rywala i rozpocznij pojedynek.</p></div>
  <section class="panel"><div class="row">
   <div class="field"><label for="opponent">Osobowość przeciwnika</label><select id="opponent"><option value="jack">Jacek · początkujący</option><option value="beata">Beata · ostrożna</option><option value="norbert">Norbert · rozwój figur</option><option value="grazyna">Grażyna · pozycyjna</option><option value="andrzej">Andrzej · zrównoważony</option><option value="barbara">Barbara · taktyczna</option><option value="marek">Marek · agresywny</option><option value="aleksandra">Aleksandra · zaawansowana</option><option value="krzysztof" selected>Krzysztof · ekspert</option><option value="grandmaster">Arcymistrz · maksymalny</option></select></div>
   <div class="field"><label for="level">Siła gry</label><select id="level"><option value="1">Poziom 1 · Początkujący</option><option value="3">Poziom 2 · Łagodny</option><option value="5">Poziom 3 · Uczący się</option><option value="7">Poziom 4 · Rekreacyjny</option><option value="9">Poziom 5 · Klubowy</option><option value="11">Poziom 6 · Taktyczny</option><option value="13">Poziom 7 · Zaawansowany</option><option value="15">Poziom 8 · Ekspert</option><option value="18" selected>Poziom 9 · Krzysztof</option><option value="20">Poziom 10 · Arcymistrz</option></select></div>
- </div><div class="hint" id="opponentInfo" aria-live="polite">Wybierz przeciwnika, aby zobaczyć jego opis.</div><div class="hint">Wszystkie profile korzystają z tego samego Stockfish. Różnią się poziomem siły i czasem namysłu; nazwy stylów opisują charakter profilu, a nie odrębne algorytmy.</div></section>
- <section class="panel"><div class="eyebrow">Wygląd szachów · konfigurator 3D</div><div class="row">
-  <div class="field"><label for="boardStyle">Plansza</label><select id="boardStyle"><option value="marble">Biało-czarny marmur</option><option value="wood">Klasyczne drewno</option><option value="obsidian">Czarny obsydian</option><option value="glass">Szklana</option><option value="tournament">Turniejowa</option><option value="neon">Futurystyczna</option></select></div>
-  <div class="field"><label for="pieceStyle">Figury</label><select id="pieceStyle"><option value="staunton">Klasyczne Staunton</option><option value="modern">Nowoczesne</option><option value="luxury">Złoto i srebro</option><option value="fantasy">Fantasy</option></select></div>
- </div><div class="row" style="margin-top:9px"><div class="field"><label for="cameraMode">Kamera 3D</label><select id="cameraMode"><option value="free">Swobodna · obracanie dotykiem</option><option value="fixed">Ustalona perspektywa</option></select></div></div><div class="hint">Przeciągnij palcem po planszy, aby obrócić kamerę. Uszczypnij lub użyj kółka myszy, aby przybliżyć.</div></section>
+ </div><div class="opponent-card" id="opponentCard"><div class="opponent-avatar" id="opponentAvatar"><img src="./portraits/krzysztof.svg" alt="Portret Krzysztofa"></div><div><strong id="opponentName">Krzysztof · Ekspert</strong><div class="badge" id="opponentRank">POZIOM 9/10</div><p id="opponentInfo" aria-live="polite">Bardzo silny przeciwnik.</p></div></div><div class="opponent-grid" id="opponentGrid" aria-label="Wybierz przeciwnika"></div><p class="hint">Profile korzystają ze Stockfish z różnymi limitami siły i czasem namysłu. Każdy ma też własną preferencję pierwszej odpowiedzi debiutowej; dalszą grę prowadzi ten sam silnik, nie dziesięć osobnych AI.</p></section>
  <section class="panel" id="gameBoardPanel"><div class="clockrow"><div class="clock"><span>Twoje białe</span><strong id="whiteClock">05:00</strong></div><div class="clock"><span>Przeciwnik czarne</span><strong id="blackClock">05:00</strong></div></div>
-  <div id="status">Przygotowanie partii…</div><div class="row" style="margin:0 0 9px"><button id="view3d" class="small primary" type="button">Widok 3D</button><button id="view2d" class="small" type="button">Widok 2D z góry</button><button id="rotateCamera" class="small" type="button">Obróć kamerę 90°</button><button id="fullscreenBoard" class="small" type="button">Pełny ekran</button></div><div class="board-shell"><div class="board-tilt"><div id="board" aria-label="Plansza szachowa"></div></div></div>
+  <div id="status">Przygotowanie partii…</div><div class="row" style="margin:0 0 9px"><button id="fullscreenBoard" class="small" type="button">Pełny ekran</button></div><div class="board-shell"><div class="board-tilt"><div id="board" aria-label="Plansza szachowa"></div></div></div>
   <div class="board-meta"><span id="turn">Białe zaczynają</span><span id="thinking">Uruchamianie silnika…</span></div>
  </section>
  <section class="panel"><div class="row actions"><button id="undo">Cofnij</button><button id="restart" class="primary">Nowa partia</button><button id="flip">Obróć</button><button id="trainingMode" class="small">Tryb rankingowy</button></div>
   <div class="row actions" style="margin-top:8px"><button id="hint" class="small">💡 Podpowiedź</button><button id="pgn" class="small">Eksport PGN</button><button id="resign" class="small">Poddaj</button></div>
   <div class="section-title">Historia ruchów</div><div id="moves">Brak ruchów.</div>
-  <div class="section-title">Analiza partii</div><button id="analyzeGame" class="small">🔍 Analizuj ruchy Stockfish</button><pre id="analysisOutput" class="hint" style="white-space:pre-wrap;max-height:260px;overflow:auto">Analiza dostępna po wykonaniu ruchów.</pre>
+  
   <div class="section-title">Zapisane pozycje</div>
   <div class="row actions"><input id="positionName" type="text" maxlength="32" placeholder="Nazwa pozycji (np. końcówka)" aria-label="Nazwa pozycji"><button id="savePosition" class="small">Zapisz pozycję</button></div>
   <div id="savedPositions" class="hint">Nie zapisano jeszcze żadnych pozycji.</div>
   <div class="section-title">Odtwarzanie partii</div><div class="row actions"><button id="replayStart" class="small">⏮ Początek</button><button id="replayPrev" class="small">◀ Wstecz</button><button id="replayNext" class="small">Dalej ▶</button><button id="replayEnd" class="small">Koniec ⏭</button><button id="replayExit" class="small">Zakończ</button></div><div id="replayStatus" class="hint">Odtwarzanie dostępne po wykonaniu ruchów.</div>
  </section>
- <section class="panel" id="settingsPanel"><div class="eyebrow">Ustawienia gry i dźwięku</div>
-  <div class="row"><label class="field" style="display:flex;align-items:center;gap:9px;text-transform:none;letter-spacing:0;font-size:13px"><input id="soundEnabled" type="checkbox" checked> Efekty dźwiękowe</label><label class="field" style="display:flex;align-items:center;gap:9px;text-transform:none;letter-spacing:0;font-size:13px"><input id="animationsEnabled" type="checkbox" checked> Animacje</label></div>
-  <div class="field" style="margin-top:9px"><label for="soundVolume">Głośność efektów</label><input id="soundVolume" type="range" min="0" max="100" value="45" style="width:100%;accent-color:var(--gold)"></div>
-  <div class="hint" id="settingsStatus">Ustawienia zapisują się automatycznie na tym urządzeniu.</div>
- </section>
  <section class="panel"><div class="eyebrow">Silnik szachowy</div><div id="engineState">Oczekiwanie na pliki Stockfish…</div><div class="hint">Stockfish pracuje lokalnie na urządzeniu. Wymaga zachowania folderu engine/.</div></section>
 </section>
-<section id="progress" class="hidden">
+<section id="progress" class="hidden"><div class="screen-heading"><div class="eyebrow">TWOJE POSTĘPY</div><h2>Profil gracza</h2><p class="hint">Ranking, wyniki, osiągnięcia i kopia zapasowa.</p></div>
  <section class="panel"><div class="eyebrow">Twój profil · ranking lokalny</div><div class="stats"><div class="stat"><span>ELO</span><strong id="rating">1200</strong></div><div class="stat"><span>Partie</span><strong id="played">0</strong></div><div class="stat"><span>Bilans</span><strong id="record">0–0–0</strong></div></div><div class="stats" style="margin-top:7px"><div class="stat"><span>Rekord ELO</span><strong id="peakRating">1200</strong></div><div class="stat"><span>Win rate</span><strong id="winRate">0%</strong></div><div class="stat"><span>Seria wygranych</span><strong id="winStreak">0</strong></div></div><div class="hint" id="ratingInfo">Start: 1200 · K=40 przez pierwsze 30 zakończonych partii.</div><div id="ratingDelta" style="font-size:13px;font-weight:850;margin-top:8px">Zagraj pierwszą partię rankingową.</div><div class="section-title">Ostatnie wyniki</div><div id="ratingLog" class="hint">Brak zakończonych partii.</div></section>
  <section class="panel"><div class="section-title" style="margin-top:0">Osiągnięcia</div><div id="achievements"></div></section>
  <section class="panel"><div class="section-title" style="margin-top:0">Wyniki przeciwko przeciwnikom</div><div id="opponentStats"></div></section>
- <section class="panel"><div class="section-title" style="margin-top:0">Archiwum partii</div><div id="historyList"></div><button id="clearHistory" class="small" style="margin-top:9px">Wyczyść archiwum</button></section>
+ <section class="panel"><div class="section-title" style="margin-top:0">Archiwum partii</div><div id="historyList"></div><div class="row" style="margin-top:9px"><button id="exportAllHistory" class="small">Eksportuj całe archiwum PGN</button><button id="clearHistory" class="small">Wyczyść archiwum</button></div></section>
  <section class="panel"><div class="eyebrow">Kopia bezpieczeństwa</div><p class="hint">Zapisz ELO, historię partii i ustawienia w pliku albo przywróć je na innym urządzeniu.</p><div class="row"><button id="backupExport" class="small primary">Eksportuj postęp</button><button id="backupImportButton" class="small">Przywróć kopię</button><input id="backupImport" type="file" accept="application/json,.json" hidden></div><div id="backupStatus" class="hint" aria-live="polite"></div></section>
 </section>
-<section id="about" class="hidden">
+<section id="about" class="hidden"><div class="screen-heading"><div class="eyebrow">ROZWÓJ UMIEJĘTNOŚCI</div><h2>Centrum nauki</h2><p class="hint">Lekcje, ćwiczenia i taktyka.</p></div>
  <section class="panel"><div class="eyebrow">Centrum nauki · podgląd interaktywny</div>
  <p class="hint">Wybierz temat, obejrzyj pozycję na planszy i wykonaj ruch samodzielnie.</p>
- <div class="row"><div class="field"><label for="lesson">Lekcja</label><select id="lesson"><option value="rook">Ruch wieży</option><option value="bishop">Ruch gońca</option><option value="knight">Ruch skoczka</option><option value="queen">Ruch hetmana</option><option value="king">Ruch króla</option><option value="pawn">Ruch pionka</option></select></div><button id="showLesson" class="primary">Pokaż lekcję</button></div>
+ <div class="row"><div class="field"><label for="lesson">Lekcja</label><select id="lesson"><option value="rook">Ruch wieży</option><option value="bishop">Ruch gońca</option><option value="knight">Ruch skoczka</option><option value="queen">Ruch hetmana</option><option value="king">Ruch króla</option><option value="pawn">Ruch pionka</option><option value="castle">Roszada</option><option value="enpassant">Bicie w przelocie</option><option value="promotion">Promocja pionka</option></select></div><button id="showLesson" class="primary">Pokaż lekcję</button></div>
  <div id="lessonBoard" class="lesson-board" aria-live="polite"></div><div id="lessonText" class="hint">Wybierz lekcję, aby zobaczyć przykładową pozycję.</div>
  </section>
  <section class="panel"><div class="eyebrow">CHESS MASTER v5.0</div>
@@ -84,7 +224,7 @@ header{display:flex;align-items:center;justify-content:space-between;margin:3px 
   <h2>Zadanie: mat w jednym ruchu</h2>
   <p class="hint">Białe są na ruchu. Znajdź ruch, który natychmiast matuje czarnego króla. Wybierz figurę, a potem pole docelowe.</p>
   <div id="tacticsBoard" class="lesson-board" aria-label="Plansza zadania taktycznego"></div>
-  <div class="row actions"><button id="newTactic" class="small">Powtórz zadanie</button><button id="resetTactic" class="small">Resetuj</button></div>
+  <div class="row actions"><button id="newTactic" class="small">Następne zadanie</button><button id="hintTactic" class="small">Podpowiedź (2 poziomy)</button><button id="resetTactic" class="small">Resetuj</button></div>
   <div id="tacticsFeedback" class="hint" aria-live="polite">Czekam na Twój ruch.</div>
  </section>
  <section class="panel" id="rewardsPanel">
@@ -98,5 +238,8 @@ header{display:flex;align-items:center;justify-content:space-between;margin:3px 
  </section>
  <section class="panel"><div class="eyebrow">Informacje</div><p class="hint">Ranking jest lokalny i nie jest rankingiem FIDE. Historia i ustawienia pozostają w pamięci przeglądarki. Nie usuwaj danych witryny, jeśli chcesz zachować postęp.</p><p class="hint">Wersja v5.0 jest rozwijanym projektem. Tryb online, konta graczy, turnieje i pełna analiza każdej pozycji wymagają kolejnych etapów.</p></section>
 </section>
+<section id="analysis" class="hidden"><div class="screen-heading"><div class="eyebrow">STOCKFISH 19 LITE</div><h2>Analiza partii</h2><p class="hint">Oceń rozegraną partię, przejrzyj błędy i najlepsze warianty.</p></div><section class="panel"><p class="hint">Analiza dotyczy ostatniej zakończonej lub aktualnej partii. Najpierw wykonaj kilka ruchów.</p><div class="row" style="flex-wrap:wrap;gap:8px"><button id="analyzeGame" class="primary">🔍 Analizuj ruchy Stockfish</button><button id="exportPgnButton" type="button">Pobierz partię PGN</button></div><p class="hint">PGN można otworzyć w innych programach szachowych lub przesłać do analizy.</p><pre id="analysisOutput" class="hint" style="white-space:pre-wrap;max-height:55vh;overflow:auto">Analiza dostępna po wykonaniu ruchów.</pre><div class="screen-actions"><button type="button" data-tab="play">Wróć do gry</button><button type="button" data-tab="progress">Otwórz profil</button></div></section></section>
+<section id="shop" class="hidden"><div class="screen-heading"><div class="eyebrow">PERSONALIZACJA I NAGRODY</div><h2>Sklep</h2><p class="hint">Odbieraj codzienne nagrody i kupuj przedmioty za monety zdobyte podczas gry.</p></div><section class="panel"><div class="stats"><div class="stat"><span>Monety</span><strong id="shopCoins">0</strong></div><div class="stat"><span>XP</span><strong id="shopXP">0</strong></div><div class="stat"><span>Przedmioty</span><strong id="shopOwned">0</strong></div></div><div id="shopCatalog" class="feature-list"></div></section></section>
+<section id="settings" class="hidden"><div class="screen-heading"><div class="eyebrow">KONFIGURACJA</div><h2>Ustawienia</h2><p class="hint">Wygląd planszy, figury, kamera, dźwięk i animacje.</p></div><section class="panel" id="appearancePanel"><div class="eyebrow">Widok planszy</div><div class="field"><label for="boardViewSelect">Tryb wyświetlania</label><select id="boardViewSelect"><option value="3d">3D · przestrzenna</option><option value="2d">2D · z góry</option></select><p class="hint">Widok można zmienić tylko tutaj, po zakończeniu lub zresetowaniu partii.</p><p id="boardViewStatus" class="hint" aria-live="polite">Aktualny widok: zapisany lokalnie.</p></div><div class="eyebrow" style="margin-top:15px">Personalizacja planszy i figur · działa w 2D i 3D</div><div class="row"><div class="field"><label for="boardStyle">Plansza</label><select id="boardStyle"><option value="marble">Biało-czarny marmur</option><option value="wood">Klasyczne drewno</option><option value="obsidian">Czarny obsydian</option><option value="glass">Szklana</option><option value="tournament">Turniejowa</option><option value="neon">Futurystyczna</option></select></div><div class="field"><label for="pieceStyle">Figury</label><select id="pieceStyle"><option value="staunton">Klasyczne Staunton</option><option value="modern">Nowoczesne</option><option value="luxury">Złoto i srebro</option><option value="fantasy">Fantasy</option></select></div></div><div class="field" style="margin-top:9px"><label for="cameraMode">Kamera 3D</label><select id="cameraMode"><option value="free">Swobodna · obracanie dotykiem</option><option value="fixed">Ustalona perspektywa</option></select></div></section><section class="panel" id="settingsPanel"><div class="eyebrow">Dźwięk i animacje</div><div class="row"><label class="field" style="display:flex;align-items:center;gap:9px;text-transform:none;letter-spacing:0;font-size:13px"><input id="soundEnabled" type="checkbox" checked> Efekty dźwiękowe</label><label class="field" style="display:flex;align-items:center;gap:9px;text-transform:none;letter-spacing:0;font-size:13px"><input id="animationsEnabled" type="checkbox" checked> Animacje</label></div><div class="field" style="margin-top:9px"><label for="soundVolume">Głośność efektów</label><input id="soundVolume" type="range" min="0" max="100" value="45" style="width:100%;accent-color:var(--gold)"></div><div class="hint" id="settingsStatus">Ustawienia zapisują się automatycznie na tym urządzeniu.</div></section></section>
 <footer>CHESS MASTER v5.0 · 3D prototype · Ranking nieoficjalny</footer>
 </main><script type="module" src="./app.js"></script></body></html>

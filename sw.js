@@ -1,5 +1,5 @@
 
-const CACHE = "chess-master-shell-v20";
+const CACHE = "chess-master-shell-v46";
 
 const FILES = [
   "./",
@@ -10,7 +10,21 @@ const FILES = [
   "./engine/stockfish-19-lite-single.wasm",
   "./manifest.webmanifest",
   "./icon-192.png",
-  "./icon-512.png"
+  "./icon-512.png",
+  "./icons/icon-192.png",
+  "./icons/icon-512.png",
+  "https://cdn.jsdelivr.net/npm/chess.js@1.4.0/+esm",
+  "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "./portraits/jack.svg",
+  "./portraits/beata.svg",
+  "./portraits/norbert.svg",
+  "./portraits/grazyna.svg",
+  "./portraits/andrzej.svg",
+  "./portraits/barbara.svg",
+  "./portraits/marek.svg",
+  "./portraits/aleksandra.svg",
+  "./portraits/krzysztof.svg",
+  "./portraits/grandmaster.svg"
 ];
 
 self.addEventListener("install", event => {

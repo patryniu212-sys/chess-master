@@ -1,0 +1,25 @@
+CHESS MASTER v6.0 — trener, sklep, ranking
+
+Zmiany w tym pakiecie:
+1. Trener Arkadiusz:
+- Rozszerzone komentarze zależne od ruchu, fazy partii i bilansu materiału.
+- Podsumowanie po partii wskazuje, co analizować dalej.
+- Dodano przycisk analizy bieżącej pozycji: ocena materiału, strona na ruchu,
+  szach i liczba legalnych ruchów. Wynik może być odczytany syntezą mowy.
+- To nadal analiza heurystyczna stanu planszy, a nie pełny raport Stockfisha
+  generowany dla każdej pozycji. Silnik i jego istniejący kontroler pozostają
+  nietknięte.
+
+2. Ranking:
+- Dodano lokalną tabelę porównawczą: gracz oraz 10 poziomów przeciwników.
+- Tabela korzysta z lokalnego ELO gracza i orientacyjnych poziomów rywali.
+- Nie jest to ranking globalny ani FIDE; do tego potrzebny jest backend i konta.
+
+3. Sklep:
+- Zakupione przedmioty można teraz wyposażać.
+- Wyposażenie zapisuje się lokalnie, osobno według kategorii przedmiotu.
+- Zakupy i monety pozostają lokalne; nie ma prawdziwych płatności.
+
+Walidacja:
+- `node --check app.js` — OK.
+- Nie wykonano testów w przeglądarce ani na telefonie.

@@ -1,0 +1,22 @@
+CHESS MASTER v6.0 — aktualizacja AI przeciwników
+
+Wdrożono:
+- Wzmocniony selektor ruchów osobowości AI oparty na MultiPV Stockfisha.
+- Każdy z 10 profili ma odrębne preferencje wyboru ruchów:
+  Jacek — nauka i rozwój figur; Beata — bezpieczeństwo i obrona;
+  Norbert — rozwój i centrum; Grażyna — gra pozycyjna;
+  Andrzej — styl zrównoważony; Barbara — taktyka;
+  Marek — agresja i inicjatywa; Aleksandra — wszechstronność;
+  Krzysztof — gra ekspercka; Arkadiusz — maksymalna precyzja.
+- Wybór osobowości działa tylko wśród ruchów bliskich ocenie Stockfisha,
+  z tolerancją zależną od poziomu trudności.
+- Zachowano istniejący kontroler wyszukiwania Stockfisha i analizę partii.
+
+Test:
+- app.js przechodzi `node --check`.
+
+Ważne:
+- To jest aktualizacja warstwy decyzji przeciwników, a nie pełne wdrożenie
+  kont online, synchronizacji między urządzeniami ani płatności sklepów.
+- Sklep w obecnym projekcie zapisuje postęp lokalnie; płatności prawdziwymi
+  pieniędzmi wymagają osobnego backendu i integracji Google Play / Apple / Stripe.

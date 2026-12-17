@@ -1,0 +1,30 @@
+CHESS MASTER v6.0 — aktualizacja Puzzle Rush
+
+NOWE:
+- Dodano osobny panel Puzzle Rush w sekcji treningu.
+- Tryb 3-minutowy, punkty, rekord zapisywany lokalnie, podpowiedź za -1 punkt,
+  koniec serii po błędnym ruchu lub po upływie czasu.
+- Zestaw 7 zadań taktycznych opartych na istniejących pozycjach treningowych.
+- Poprawne zadania zwiększają postęp dziennego wyzwania taktycznego.
+- Zachowano dotychczasowe zadania taktyczne i zapis ich postępu.
+
+ZACHOWANE:
+- Stockfish 19 Full, kontroler wyszukiwania, analiza partii i PGN.
+- 10 profili przeciwników i preferencje wyboru ruchów.
+- Trener Arkadiusz i synteza mowy.
+- Ranking ELO, statystyki, historia, osiągnięcia.
+- Lokalny sklep, CHESS COINS, XP i przedmioty.
+- Plansza 2D/3D, ustawienia, historia i pozostałe funkcje.
+
+TESTY:
+- `node --check app.js` — OK.
+- Weryfikacja obecności paneli i funkcji — OK.
+- Nie wykonano testów manualnych na Androidzie/Chrome.
+
+OGRANICZENIA:
+- Puzzle Rush korzysta obecnie z 7 zadań, które są powtarzane w losowej kolejności;
+  to prototyp trybu, a nie duża zewnętrzna baza zadań.
+- Ranking i sklep są lokalne na urządzeniu.
+- Prawdziwe płatności, konta, synchronizacja i online wymagają backendu.
+- Trener ma głos i komentarze regułowe; nie jest jeszcze pełnym asystentem
+  komentującym każdy ruch na podstawie niezależnej oceny Stockfisha.

@@ -1,0 +1,14 @@
+CHESS MASTER v6.0 — PATCH 1
+
+Zmiany:
+- Zachowano istniejący kontroler wyszukiwania Stockfish 19.
+- Dodano analizę MultiPV (4 kandydatury) podczas gry z komputerem.
+- Wybór ruchu może teraz uwzględniać profil przeciwnika wśród ruchów o zbliżonej ocenie silnika: styl defensywny, rozwojowy, pozycyjny, taktyczny, agresywny, zrównoważony i ekspercki.
+- Dla analizy partii i podpowiedzi przywracany jest pojedynczy wariant MultiPV=1.
+- Poprawiono portret trenera Arkadiusza na właściwy portret grandmaster.svg.
+- Zaktualizowano opis przeciwników w interfejsie.
+
+Ważne:
+- To nadal jeden silnik Stockfish z warstwą profilowania wyboru ruchu, a nie dziesięć osobnych sieci AI.
+- Nie dodano jeszcze kont, synchronizacji online ani prawdziwych płatności. Sklep i CHESS COINS w tej wersji działają lokalnie w przeglądarce.
+- Przed użyciem na telefonie należy przetestować partie z kilkoma profilami, podpowiedź i analizę.

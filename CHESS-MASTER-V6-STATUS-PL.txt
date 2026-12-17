@@ -1,0 +1,35 @@
+CHESS MASTER v6.0 — stan pakietu
+
+W pakiecie zachowano istniejący projekt i działający silnik Stockfish 19 Full.
+
+Wdrożona warstwa AI:
+- 10 dotychczasowych profili i portretów pozostaje w projekcie.
+- Stockfish udostępnia 4 linie MultiPV.
+- Przeciwnik wybiera spośród ruchów bliskich najlepszej ocenie, z preferencjami
+  zależnymi od profilu: nauka, obrona, rozwój, gra pozycyjna, zrównoważona,
+  taktyczna, agresywna, wszechstronna, ekspercka i maksymalnie precyzyjna.
+- Siła profilu nadal ogranicza tolerancję odchylenia od najlepszego ruchu.
+- Zachowano kontroler wyszukiwania i kolejkę analizy Stockfisha.
+
+Funkcje już obecne w projekcie (nie są nowo zbudowane w tej aktualizacji):
+- plansza 2D/3D i ustawienia wyglądu,
+- zegar, historia ruchów, PGN, zapis pozycji i powtórki,
+- lokalny ranking/statystyki/osiągnięcia,
+- lokalny profil gracza i lokalny sklep za monety,
+- siedem zadań taktycznych i lekcje,
+- trener Arkadiusz z syntezą mowy i podstawowymi komentarzami,
+- analiza partii Stockfishem.
+
+Ograniczenia, których nie wolno mylić z gotową funkcjonalnością:
+- Tryb Online jest oznaczony jako WKRÓTCE; nie ma serwera partii online.
+- Konta i synchronizacja między urządzeniami nie są wdrożone.
+- Monety i zakupy w obecnym sklepie są lokalne; nie ma płatności Google Play,
+  Apple IAP ani Stripe, weryfikacji serwerowej ani obsługi zwrotów.
+- Komentarze trenera są obecnie głównie regułowe, a nie pełną narracją
+  opartą o ocenę silnika dla każdego ruchu.
+- Puzzle Rush jako osobny tryb czasowy nie jest wdrożony.
+- Lc0 nie jest zintegrowany.
+
+Walidacja wykonana:
+- `node --check app.js` — OK.
+- Nie wykonano testu urządzeniowego w Chrome/Androidzie po zmianach.

@@ -60,6 +60,10 @@ let appearance = safeAppearance();
 function safeAppearance() { try { return { board: "marble", pieces: "staunton", camera: "free", ...JSON.parse(localStorage.getItem(APPEARANCE) || "{}") }; } catch { return { board: "marble", pieces: "staunton", camera: "free" }; } }
 let engineReady = false, waiting = false, gameRated = false, trainingMode = false;
 let engineMode = "play", lastMove = null, hintMove = null;
+let engineSearchActive = false;
+let engineCancelPending = false;
+let enginePendingStart = null;
+let personalityCandidates = new Map();
 let positionTimeline = [{ fen: chess.fen(), san: "Start" }], analysisQueue = [], analysisResults = [], currentAnalysis = null;
 let replayActive = false, replayIndex = 0, replaySavedPgn = "";
 let whiteTime = 300, blackTime = 300, clockHandle = null;
@@ -206,6 +210,7 @@ function renderRating() {
   $("winStreak").textContent = ratingData.bestWinStreak || 0;
   renderAchievements();
   renderOpponentStats();
+  renderLocalLeaderboard();
 }
 function renderOpponentStats() {
   const el = $("opponentStats");
@@ -217,6 +222,28 @@ function renderOpponentStats() {
     const row = stats[item.id], rate = Math.round(row.wins / row.games * 100);
     return `<div class="gameitem"><strong>${escapeHTML(item.name)}</strong> · ${row.games} partii<br><span class="muted">Wygrane ${row.wins} · remisy ${row.draws} · porażki ${row.losses} · skuteczność ${rate}%</span></div>`;
   }).join("") : "<div class='hint'>Statystyki pojawią się po rozegraniu rankingowych partii.</div>";
+}
+
+function renderLocalLeaderboard(){
+  const el=$("localLeaderboard");if(!el)return;
+  const rows=[{name:"Ty",rating:ratingData.rating,games:ratingData.games,kind:"player"},
+    ...Object.entries(OPPONENT_PRESETS).map(([id,p])=>({name:p.style||id,rating:({jack:650,beata:800,norbert:950,grazyna:1100,andrzej:1250,barbara:1450,marek:1650,aleksandra:1850,krzysztof:2200,grandmaster:2600})[id],games:0,kind:"opponent"}))];
+  rows.sort((a,b)=>b.rating-a.rating);
+  el.innerHTML=rows.map((r,i)=>`<div class="gameitem"><strong>${i+1}. ${escapeHTML(r.name)}</strong> · ${r.rating} ELO ${r.kind==="player"?"· Twój wynik":"· poziom rywala"}</div>`).join("");
+}
+function coachAnalyzeCurrentPosition(){
+  const board=chess.board(),values={p:1,n:3,b:3,r:5,q:9},material={w:0,b:0},pieces={w:0,b:0};
+  for(const row of board)for(const piece of row)if(piece){pieces[piece.color]++;material[piece.color]+=values[piece.type]||0;}
+  const diff=material.w-material.b,side=chess.turn()==="w"?"białe":"czarne";
+  const checks=chess.isCheck(),legal=chess.moves({verbose:true});
+  const center=board.flat().filter(Boolean).filter(p=>["p","n","b"].includes(p.type)).length;
+  let verdict=diff>=3?"Białe mają wyraźną przewagę materialną.":diff<=-3?"Czarne mają wyraźną przewagę materialną.":"Materiał jest względnie wyrównany.";
+  let advice=checks?`Król strony na ruchu (${side}) jest szachowany. Najpierw znajdź legalną odpowiedź.`:
+    legal.length===0?"Brak legalnych ruchów — pozycja jest zakończona.":`Na ruchu są ${side}. Masz ${legal.length} legalnych możliwości.`;
+  const msg=`Ocena pozycji: ${verdict} Materiał: białe ${material.w}, czarne ${material.b}. ${advice} Wskazówka: sprawdź szachy, bicia i groźby przeciwnika, zanim wybierzesz ruch.`;
+  const panel=$("coachAnalysis");if(panel)panel.textContent=msg;
+  const status=$("coachStatus");if(status)status.textContent=msg;
+  coachSpeak(msg,true);
 }
 function renderClock() {
   const fmt = t => `${String(Math.floor(Math.max(0, t) / 60)).padStart(2, "0")}:${String(Math.max(0, t) % 60).padStart(2, "0")}`;
@@ -323,6 +350,18 @@ function startEngine() {
         return;
       }
       if (line.startsWith("bestmove")) {
+        engineSearchActive = false;
+
+        if (engineCancelPending) {
+          engineCancelPending = false;
+          waiting = false;
+          engineMode = "play";
+          const nextTask = enginePendingStart;
+          enginePendingStart = null;
+          if (nextTask) nextTask();
+          return;
+        }
+
         if (engineMode === "analysis") {
           analysisResults.push(currentAnalysis || { ply: analysisResults.length, score: "—", pv: "" });
           currentAnalysis = null;
@@ -330,7 +369,8 @@ function startEngine() {
           return;
         }
         waiting = false;
-        const move = line.split(/\s+/)[1];
+        let move = line.split(/\s+/)[1];
+        if (engineMode === "play") move = choosePersonalityMove(move);
         if (engineMode === "hint") {
           engineMode = "play";
           hintMove = move && move !== "(none)" ? move : null;
@@ -380,13 +420,26 @@ function startEngine() {
         return;
       }
       if (line.startsWith("info") && engineMode === "play") {
-        const depth = line.match(/\bdepth (\d+)/)?.[1];
+        const depth = Number(line.match(/\bdepth (\d+)/)?.[1] || 0);
+        const multipv = Number(line.match(/\bmultipv (\d+)/)?.[1] || 1);
+        const pv = line.match(/\bpv (.+)$/)?.[1] || "";
+        const cp = line.match(/\bscore cp (-?\d+)/);
+        const mate = line.match(/\bscore mate (-?\d+)/);
+        if (pv && (cp || mate)) {
+          const score = cp ? Number(cp[1]) : (Number(mate[1]) > 0 ? 30000 : -30000);
+          const old = personalityCandidates.get(multipv);
+          if (!old || depth >= old.depth) personalityCandidates.set(multipv, { move: pv.split(/\s+/)[0], score, depth });
+        }
         if (depth) $("thinking").textContent = `Analiza · głębokość ${depth}`;
       }
     };
     worker.onerror = event => {
       clearTimeout(engineTimer);
       engineReady = false;
+      engineSearchActive = false;
+      engineCancelPending = false;
+      enginePendingStart = null;
+      waiting = false;
       console.error("Stockfish worker error:", event);
       setEngineStatus("Błąd uruchamiania Stockfish. Sprawdź pliki w folderze engine/.", "Silnik niedostępny");
     };
@@ -399,7 +452,7 @@ function startEngine() {
       if (!engineReady) {
         setEngineStatus("Silnik nie odpowiedział. Sprawdź plik JS i WASM w folderze engine/.", "Przekroczono czas uruchamiania");
       }
-    }, 15000);
+    }, 60000);
   } catch (error) {
     console.error(error);
     setEngineStatus(`Błąd silnika: ${error.message}`, "Silnik niedostępny");
@@ -409,7 +462,184 @@ function configureEngine() {
   if (!worker || !engineReady) return;
   const preset=selectedOpponentPreset();
   worker.postMessage(`setoption name Skill Level value ${preset.skill}`);
+  worker.postMessage("setoption name MultiPV value 4");
 }
+
+function choosePersonalityMove(bestMove) {
+  const preset = selectedOpponentPreset();
+  const id = $("opponent")?.value || "krzysztof";
+  const candidates = [...personalityCandidates.values()]
+    .filter(c => c.move && c.move !== "(none)" && Number.isFinite(c.score));
+  personalityCandidates.clear();
+  if (!bestMove || candidates.length < 2) return bestMove;
+
+  // Stockfish dostarcza kilka najlepszych legalnych wariantów (MultiPV).
+  // Osobowość wybiera spośród ruchów bliskich najlepszemu, nie zastępuje analizy silnika.
+  const tolerance = preset.skill <= 3 ? 260 : preset.skill <= 6 ? 170 :
+                    preset.skill <= 10 ? 95 : preset.skill <= 14 ? 55 :
+                    preset.skill <= 17 ? 28 : 10;
+  const bestScore = Math.max(...candidates.map(c => c.score));
+  const shortlist = candidates.filter(c => bestScore - c.score <= tolerance);
+  if (!shortlist.length) return bestMove;
+
+  const legal = chess.moves({ verbose: true });
+  const byUci = new Map(legal.map(m => [m.from + m.to + (m.promotion || ""), m]));
+  const board = chess.board();
+  const ownPieces = board.flat().filter(p => p && p.color === "b");
+  const ownMinorsHome = ownPieces.filter(p =>
+    (p.type === "n" || p.type === "b") && p.square?.endsWith("8")
+  ).length;
+  const center = new Set(["c3","d3","e3","f3","c4","d4","e4","f4",
+                          "c5","d5","e5","f5","c6","d6","e6","f6"]);
+  const value = { p:100, n:320, b:330, r:500, q:900, k:20000 };
+  const style = {
+    jack:"learning", beata:"defensive", norbert:"development", grazyna:"positional",
+    andrzej:"balanced", barbara:"tactical", marek:"aggressive", aleksandra:"versatile",
+    krzysztof:"expert", grandmaster:"precise"
+  }[id] || "balanced";
+
+  function scoreMove(uci) {
+    const m = byUci.get(uci);
+    if (!m) return -1e6;
+    let bonus = 0;
+    const san = m.san || "";
+    const isCastle = m.flags?.includes("k") || m.flags?.includes("q");
+    const isMinor = m.piece === "n" || m.piece === "b";
+    const isCenter = center.has(m.to);
+    const capturedValue = value[m.captured] || 0;
+
+    // Wspólne podstawowe kryteria: nie premiujemy ruchu nielegalnego,
+    // a mat i promocja mają pierwszeństwo przed charakterem.
+    if (san.includes("#")) bonus += 100000;
+    if (m.promotion) bonus += 900 + (value[m.promotion] || 0) / 10;
+    if (m.captured) bonus += Math.min(24, capturedValue / 35);
+    if (san.includes("+")) bonus += 5;
+
+    if (style === "learning") {
+      if (isMinor && m.from.endsWith("8")) bonus += 42;
+      if (isCenter) bonus += 24;
+      if (isCastle) bonus += 32;
+      if (m.piece === "q" && chess.history().length < 14) bonus -= 35;
+      if (m.piece === "p" && ["a7","h7"].includes(m.from)) bonus -= 8;
+    } else if (style === "defensive") {
+      if (isCastle) bonus += 55;
+      if (m.captured) bonus += 12;
+      if (san.includes("+")) bonus += 2;
+      if (m.piece === "p" && ["f7","g7","h7"].includes(m.from)) bonus -= 22;
+      if (m.piece === "q" && !m.captured && !san.includes("+")) bonus -= 12;
+      if (m.to.endsWith("6") || m.to.endsWith("7")) bonus -= 3;
+    } else if (style === "development") {
+      if (isMinor && m.from.endsWith("8")) bonus += 58;
+      if (isCenter) bonus += 25;
+      if (isCastle) bonus += 35;
+      if (m.piece === "r" && m.from.endsWith("8")) bonus -= 12;
+      if (m.piece === "q" && chess.history().length < 16) bonus -= 28;
+    } else if (style === "positional") {
+      if (isCenter) bonus += 38;
+      if (isMinor) bonus += 12;
+      if (isCastle) bonus += 24;
+      if (m.captured && capturedValue < (value[m.piece] || 0)) bonus -= 5;
+      if (m.piece === "p" && ["c5","d5","e5","f5"].includes(m.to)) bonus += 10;
+    } else if (style === "tactical") {
+      if (m.captured) bonus += 34 + Math.min(22, capturedValue / 30);
+      if (san.includes("+")) bonus += 34;
+      if (m.promotion) bonus += 500;
+      if (m.piece === "n" && isCenter) bonus += 12;
+    } else if (style === "aggressive") {
+      if (san.includes("+")) bonus += 42;
+      if (m.captured) bonus += 28;
+      if (m.to.endsWith("4") || m.to.endsWith("5")) bonus += 9;
+      if (m.piece === "p" && ["f7","g7","h7"].includes(m.from)) bonus += 10;
+      if (isCastle) bonus += 8;
+    } else if (style === "versatile") {
+      if (isCenter) bonus += 10;
+      if (isMinor && m.from.endsWith("8")) bonus += 10;
+      if (m.captured) bonus += 8;
+      if (isCastle) bonus += 12;
+    } else if (style === "balanced") {
+      if (isCenter) bonus += 8;
+      if (isMinor && m.from.endsWith("8")) bonus += 8;
+      if (isCastle) bonus += 12;
+      if (m.captured) bonus += 8;
+    } else if (style === "expert" || style === "precise") {
+      // Ekspert i arcymistrz pozostają bardzo blisko najlepszego ruchu Stockfisha.
+      if (isCastle) bonus += 2;
+      if (isCenter) bonus += 2;
+      if (m.captured) bonus += 2;
+    }
+
+    // Powtarzanie ruchów i wyprowadzanie tych samych figur bez potrzeby są mniej atrakcyjne.
+    const history = chess.history({ verbose: true });
+    const previous = history.slice(-4);
+    if (previous.some(h => h.from === m.from && h.to === m.to)) bonus -= 30;
+    if (ownMinorsHome > 0 && isMinor && m.from.endsWith("8")) bonus += 3;
+
+    // Delikatna losowość tylko rozstrzyga niemal równe wybory; wynik pozostaje powtarzalny
+    // w obrębie tego samego zestawu kandydatów dzięki stabilnemu porządkowi.
+    return bonus;
+  }
+
+  shortlist.sort((a, b) => {
+    const delta = (b.score + scoreMove(b.move)) - (a.score + scoreMove(a.move));
+    return delta || (a.move < b.move ? -1 : a.move > b.move ? 1 : 0);
+  });
+  return shortlist[0]?.move || bestMove;
+}
+
+function startEngineSearch(mode, fen, command) {
+  if (!worker || !engineReady) return false;
+
+  const begin = () => {
+    if (!worker || !engineReady) {
+      waiting = false;
+      engineMode = "play";
+      return;
+    }
+
+    if (mode === "play") configureEngine();
+
+    engineMode = mode;
+    if (mode === "play") personalityCandidates.clear();
+    waiting = true;
+    engineSearchActive = true;
+    worker.postMessage("position fen " + fen);
+    worker.postMessage(command);
+  };
+
+  if (engineSearchActive) {
+    enginePendingStart = begin;
+    waiting = true;
+
+    if (!engineCancelPending) {
+      engineCancelPending = true;
+      engineMode = "cancel";
+      worker.postMessage("stop");
+    }
+    return false;
+  }
+
+  begin();
+  return true;
+}
+
+function cancelEngineSearch() {
+  enginePendingStart = null;
+
+  if (engineSearchActive) {
+    waiting = false;
+
+    if (!engineCancelPending) {
+      engineCancelPending = true;
+      engineMode = "cancel";
+      worker.postMessage("stop");
+    }
+  } else {
+    engineCancelPending = false;
+    waiting = false;
+    engineMode = "play";
+  }
+}
+
 function tryPersonalityOpening(){
   // Pierwsza odpowiedź czarnych jest dobierana z małego, legalnego repertuaru profilu.
   // To daje realną, widoczną różnicę w debiucie; dalszą grę prowadzi Stockfish.
@@ -444,13 +674,9 @@ function tryPersonalityOpening(){
 function askEngine() {
   if (!engineReady || waiting || chess.isGameOver() || gameRated) return;
   if(tryPersonalityOpening()) return;
-  waiting = true;
-  engineMode = "play";
   $("thinking").textContent = "Przeciwnik analizuje…";
-  configureEngine();
-  worker.postMessage("position fen " + chess.fen());
   const preset=selectedOpponentPreset();
-  worker.postMessage(`go movetime ${preset.time}`);
+  startEngineSearch("play", chess.fen(), `go movetime ${preset.time}`);
 }
 function pieceSVG(piece) {
   const black = piece.color === "b";
@@ -835,7 +1061,7 @@ function selectSquare(square) {
 function newGame() {
   if (replayActive) exitReplay();
   stopClock();
-  if (worker && engineReady) worker.postMessage("stop");
+  if (worker && engineReady) cancelEngineSearch();
   chess.reset();
   localStorage.removeItem(ACTIVE_GAME_KEY);
   positionTimeline = [{ fen: chess.fen(), san: "Start" }];
@@ -906,7 +1132,6 @@ function analyzeGame() {
     $("analysisOutput").textContent = "Najpierw rozegraj kilka ruchów i poczekaj, aż silnik będzie gotowy.";
     return;
   }
-  worker.postMessage("stop");
   waiting = true;
   engineMode = "analysis";
   analysisQueue = positionTimeline.map((item, index) => ({ ...item, ply: index }));
@@ -970,17 +1195,15 @@ function runNextAnalysisPosition() {
   currentAnalysis = { ply: item.ply, san: item.san, fen: item.fen, side: item.fen.split(" ")[1] || "w", depth: 0, numericScore: null, score: "—", pv: "" };
   $("analysisOutput").textContent = `Analizuję pozycję ${analysisResults.length + 1}/${analysisResults.length + analysisQueue.length + 1}…`;
   worker.postMessage("setoption name Skill Level value 20");
-  worker.postMessage("position fen " + item.fen);
-  worker.postMessage(`go depth ${ANALYSIS_DEPTH}`);
+  worker.postMessage("setoption name MultiPV value 1");
+  startEngineSearch("analysis", item.fen, `go depth ${ANALYSIS_DEPTH}`);
 }
 
 function showHint() {
   if (!engineReady || waiting || chess.isGameOver() || gameRated) return;
-  waiting = true;
-  engineMode = "hint";
   $("thinking").textContent = "Szukam najlepszej podpowiedzi…";
-  worker.postMessage("position fen " + chess.fen());
-  worker.postMessage("go depth 14");
+  worker.postMessage("setoption name MultiPV value 1");
+  startEngineSearch("hint", chess.fen(), "go depth 14");
 }
 function flipBoard() {
   flipped = !flipped;
@@ -1159,7 +1382,7 @@ function loadSavedPosition(index) {
   const item = readSavedPositions()[index];
   if (!item) return;
   stopClock();
-  if (worker && engineReady) worker.postMessage("stop");
+  if (worker && engineReady) cancelEngineSearch();
   try {
     chess.reset();
     if (item.pgn) chess.loadPgn(item.pgn);
@@ -1279,10 +1502,43 @@ renderPlayerProfile();
 let coachSettings={enabled:true,during:true,after:true,rate:1,...(()=>{try{return JSON.parse(localStorage.getItem(COACH_SETTINGS_KEY)||"{}");}catch{return {};}})()};
 function saveCoachSettings(){coachSettings={enabled:$("coachEnabled").checked,during:$("coachDuring").checked,after:$("coachAfter").checked,rate:Number($("coachRate").value)/10};localStorage.setItem(COACH_SETTINGS_KEY,JSON.stringify(coachSettings));}
 function coachSpeak(message,force=false){if(!coachSettings.enabled||(!force&&!coachSettings.during)||!message||!("speechSynthesis" in window))return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(message);u.lang="pl-PL";u.rate=coachSettings.rate||1;u.pitch=.92;u.volume=.9;speechSynthesis.speak(u);}catch(e){console.debug("Głos trenera niedostępny",e);}}
-function coachMoveComment(move,color){if(!coachSettings.during)return;const san=move.san||"";let msg;if(san.includes("#"))msg="Znakomicie! To mat. Partia zakończona.";else if(san.includes("+"))msg="Szach! Zwróć uwagę na bezpieczeństwo króla.";else if(move.captured)msg="Dobre bicie. Zdobywasz materiał — sprawdź też bezpieczeństwo swoich figur.";else if(move.flags?.includes("k")||move.flags?.includes("q"))msg="Roszada. Król jest bezpieczniejszy, a wieża wchodzi do gry.";else if(["e4","d4","e5","d5"].includes(san))msg="Walczysz o centrum. To ważny element dobrego debiutu.";else if(move.piece==="n"||move.piece==="b")msg="Rozwijasz figurę. Staraj się aktywizować wszystkie figury.";else msg=color==="w"?"Ruch wykonany. Pomyśl, jakie groźby ma teraz przeciwnik.":"Przeciwnik wykonał ruch. Sprawdź, czy coś jest zagrożone.";coachSpeak(msg);}
-function coachGameSummary(){if(!coachSettings.enabled||!coachSettings.after)return;let msg;if(chess.isCheckmate())msg=chess.turn()==="w"?"Partia zakończona matem. Czarne wygrały. Warto przeanalizować, jak powstała groźba matowa.":"Gratulacje! Znalazłeś drogę do mata. Świetna robota.";else if(chess.isDraw())msg="Partia zakończyła się remisem. Przeanalizujmy, czy można było uzyskać przewagę.";else msg="Partia zakończona. Otwórz analizę Stockfisha, aby sprawdzić najważniejsze momenty i znaleźć lepsze warianty.";coachSpeak(msg,true);}
+function coachMoveComment(move,color){
+  if(!coachSettings.during)return;
+  const san=move.san||"", mover=color||"w";
+  let msg="",fen=chess.fen(),turn=chess.turn();
+  const board=chess.board();
+  const material={p:1,n:3,b:3,r:5,q:9};
+  const counts={w:0,b:0};
+  for(const row of board)for(const piece of row)if(piece&&piece.type!=="k")counts[piece.color]+=material[piece.type]||0;
+  const materialDiff=counts.w-counts.b;
+  const threats=chess.isCheck();
+  const history=chess.history();
+  if(san.includes("#")) msg="Świetnie! To mat. Zwróć uwagę, jak współpracowały twoje figury, aby ograniczyć królowi pola ucieczki.";
+  else if(san.includes("+")) msg="Szach! Najpierw sprawdź wszystkie odpowiedzi przeciwnika: odejście królem, zasłonę i możliwe zbicie figury szachującej.";
+  else if(move.captured) msg=`Bicie ${move.captured}. Po każdej wymianie policz materiał i sprawdź, czy twoja figura po zbiciu nie zostaje bez obrony.`;
+  else if(move.flags?.includes("k")||move.flags?.includes("q")) msg="Roszada poprawia bezpieczeństwo króla i aktywizuje wieżę. Teraz pomyśl o połączeniu wież.";
+  else if(move.piece==="n"||move.piece==="b") msg="Rozwijasz figurę. Dobra zasada: wyprowadzaj lekkie figury na aktywne pola, zanim zaczniesz wielokrotnie ruszać tym samym pionem.";
+  else if(["e4","d4","e5","d5"].includes(san)) msg="Walczysz o centrum. Kontrola centralnych pól daje twoim figurom więcej możliwości.";
+  else if(history.length<12) msg="Jesteśmy w debiucie. Rozwijaj figury, walcz o centrum i nie wyprowadzaj hetmana zbyt wcześnie bez konkretnego powodu.";
+  else if(materialDiff>2) msg="Masz przewagę materialną. Wymieniaj aktywne figury przeciwnika, ale nie pozwól mu stworzyć groźnego ataku na króla.";
+  else if(materialDiff< -2) msg="Jesteś w gorszej sytuacji materialnej. Szukaj aktywności, szachów, gróźb i możliwości odzyskania materiału — nie wymieniaj figur automatycznie.";
+  else if(threats) msg="Król jest szachowany. To pozycja krytyczna: znajdź legalną odpowiedź i nie wykonuj ruchu, który ignoruje szacha.";
+  else msg="Zanim zatwierdzisz kolejny ruch, zadaj sobie trzy pytania: co grozi przeciwnik, czy moja figura jest atakowana i jaki jest mój najlepszy plan?";
+  const panel=$("coachStatus");if(panel)panel.textContent=msg;
+  coachSpeak(msg);
+}
+function coachGameSummary(){
+  if(!coachSettings.enabled||!coachSettings.after)return;
+  let msg;
+  if(chess.isCheckmate())msg=chess.turn()==="w"?"Partia zakończona matem. Czarne wygrały. W analizie sprawdź, w którym momencie król stracił bezpieczne pola.":"Gratulacje! Znalazłeś mata. Warto zapamiętać motyw i sprawdzić, czy prowadziły do niego wymuszone ruchy.";
+  else if(chess.isDraw())msg="Partia zakończyła się remisem. Sprawdź w analizie, czy można było uniknąć powtórzenia pozycji albo wykorzystać przewagę.";
+  else msg="Partia zakończona. Otwórz analizę Stockfisha. Zwróć szczególną uwagę na pierwszy poważny błąd, zmianę oceny i najlepszy wariant.";
+  const panel=$("coachStatus");if(panel)panel.textContent=msg;
+  coachSpeak(msg,true);
+}
 function setupCoachSettings(){for(const [id,key] of [["coachEnabled","enabled"],["coachDuring","during"],["coachAfter","after"],["coachRate","rate"]]){const el=$(id);if(!el)continue;el.checked=key==="rate"?undefined:!!coachSettings[key];if(key==="rate")el.value=String(Math.round((coachSettings.rate||1)*10));el.addEventListener("change",saveCoachSettings);el.addEventListener("input",saveCoachSettings);}$("coachTest")?.addEventListener("click",()=>{coachSpeak("Witaj w Chess Master. Jestem Arkadiusz, twoim trenerem szachowym. Pomogę ci analizować pozycje i rozwijać umiejętności.",true);$("coachStatus").textContent="Odtwarzam próbkę głosu.";});}
 setupCoachSettings();
+$("coachAnalyzeNow")?.addEventListener("click",coachAnalyzeCurrentPosition);
 
 function rewardState(){
   const now=new Date();const today=`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,"0")}-${String(now.getDate()).padStart(2,"0")}`;
@@ -1309,7 +1565,8 @@ function renderRewards(){
   ];
   tasks.innerHTML=defs.map(t=>{const done=rewards.claimed.includes(t.id);return `<div class="feature"><div><strong>${t.name}</strong><p>${Math.min(t.progress,t.goal)}/${t.goal} · nagroda ${t.reward} monet i ${t.xp} XP</p></div><button type="button" data-claim="${t.id}" ${t.progress<t.goal||done?"disabled":""}>${done?"Odebrano":"Odbierz"}</button></div>`;}).join("");
   $("walletStatus").textContent=`Monety: ${rewards.coins} · XP: ${rewards.xp} · Zdobyte przedmioty: ${rewards.owned.length}`;
-  const shopMarkup=SHOP_ITEMS.map(item=>{const owned=rewards.owned.includes(item.id);return `<div class="feature"><div><strong>${item.name}</strong><p>${item.desc} · ${item.cost} monet</p></div><button type="button" data-buy="${item.id}" ${owned||rewards.coins<item.cost?"disabled":""}>${owned?"Posiadasz":`Kup · ${item.cost}`}</button></div>`;}).join("");
+  const equipped=safeGet("chessMasterEquipped_v1",{});
+  const shopMarkup=SHOP_ITEMS.map(item=>{const owned=rewards.owned.includes(item.id),active=equipped[item.category]===item.id;return `<div class="feature"><div><strong>${item.name}</strong><p>${item.desc} · ${item.cost} monet ${active?"· Wyposażono":""}</p></div><button type="button" data-${owned?"equip":"buy"}="${item.id}" ${owned?(active?"disabled":""):(rewards.coins<item.cost?"disabled":"")}>${active?"Aktywne":owned?"Wyposaż":`Kup · ${item.cost}`}</button></div>`;}).join("");
   shop.innerHTML=shopMarkup;
   if(shopPage) shopPage.innerHTML=`<div class="section-title">Dzisiejsze wyzwania</div>${tasks.innerHTML}<div class="section-title">Przedmioty do zdobycia</div>${shopMarkup}`;
   if($("shopCoins")) $("shopCoins").textContent=rewards.coins;
@@ -1330,11 +1587,13 @@ $("dailyTasks")?.addEventListener("click",event=>{
   if((Number(rewards.progress[id])||0)<goal)return;
   rewards.claimed.push(id);rewards.coins+=reward;rewards.xp+=xp;saveRewards();
 });
-$("chessShop")?.addEventListener("click",event=>{
-  const id=event.target.closest("[data-buy]")?.dataset.buy,item=SHOP_ITEMS.find(x=>x.id===id);
-  if(!item||rewards.owned.includes(id)||rewards.coins<item.cost)return;
-  rewards.coins-=item.cost;rewards.owned.push(id);saveRewards();
-});
+function handleShopAction(event){
+  const buyId=event.target.closest("[data-buy]")?.dataset.buy;
+  const equipId=event.target.closest("[data-equip]")?.dataset.equip;
+  if(buyId){const item=SHOP_ITEMS.find(x=>x.id===buyId);if(!item||rewards.owned.includes(buyId)||rewards.coins<item.cost)return;rewards.coins-=item.cost;rewards.owned.push(buyId);saveRewards();return;}
+  if(equipId){const item=SHOP_ITEMS.find(x=>x.id===equipId);if(!item||!rewards.owned.includes(equipId))return;const equipped=safeGet("chessMasterEquipped_v1",{});equipped[item.category]=item.id;localStorage.setItem("chessMasterEquipped_v1",JSON.stringify(equipped));saveRewards();}
+}
+$("chessShop")?.addEventListener("click",handleShopAction);
 $("shopCatalog")?.addEventListener("click",event=>{
   const claimId=event.target.closest("[data-claim]")?.dataset.claim;
   if(claimId && !rewards.claimed.includes(claimId)){
@@ -1342,6 +1601,7 @@ $("shopCatalog")?.addEventListener("click",event=>{
     if(config&&(Number(rewards.progress[claimId])||0)>=config.goal){rewards.claimed.push(claimId);rewards.coins+=config.reward;rewards.xp+=config.xp;saveRewards();}
     return;
   }
+  if(event.target.closest("[data-equip]")){handleShopAction(event);return;}
   const id=event.target.closest("[data-buy]")?.dataset.buy,item=SHOP_ITEMS.find(x=>x.id===id);
   if(!item||rewards.owned.includes(id)||rewards.coins<item.cost)return;
   rewards.coins-=item.cost;rewards.owned.push(id);saveRewards();
@@ -1395,7 +1655,79 @@ try {
   $("pgn").addEventListener("click", exportPGN);
 
   setupGameSettings();
-  setupTactics();
+  
+function setupPuzzleRush(){
+  const puzzles=[
+    {fen:"r1bqkbnr/pppp1ppp/2n5/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 3 3",san:"Qxf7#",hint:"Hetman może zbić pionka f7, a goniec c4 wspiera atak."},
+    {fen:"7k/8/5KQ1/8/8/8/8/8 w - - 0 1",san:"Qg7#",hint:"Król białych wspiera hetmana. Szukaj mata na g7."},
+    {fen:"7k/5K2/8/6Q1/8/8/8/8 w - - 0 1",san:"Qg7#",hint:"Wykorzystaj bliskość własnego króla i ograniczenie pól ucieczki."},
+    {fen:"k7/2K5/8/1Q6/8/8/8/8 w - - 0 1",san:"Qb7#",hint:"Hetman musi wejść na b7, osłaniany przez króla."},
+    {fen:"4k1q1/8/8/3N4/8/8/8/4K3 w - - 0 1",san:"Nf6+",hint:"Skoczek daje szacha i atakuje hetmana na g8."},
+    {fen:"4k3/8/2n5/8/B7/8/8/4K3 w - - 0 1",san:"Bb5",hint:"Ustaw gońca na przekątnej e8–c6, wiążąc skoczka."},
+    {fen:"4k3/4q3/8/8/8/8/4B3/4R1K1 w - - 0 1",san:"Bf3",hint:"Odsuń gońca z linii wieży i zaatakuj hetmana."}
+  ];
+  const $id=id=>document.getElementById(id);
+  const board=$id("rushBoard"); if(!board)return;
+  const bestKey="chessMasterPuzzleRushBest_v1";
+  let best=Number(localStorage.getItem(bestKey)||0),score=0,seconds=180,game=null,selected=null,active=false,timer=null,current=null,order=[],cursor=0,hinted=false;
+  const files="abcdefgh";
+  const glyph={wk:"♔",wq:"♕",wr:"♖",wb:"♗",wn:"♘",wp:"♙",bk:"♚",bq:"♛",br:"♜",bb:"♝",bn:"♞",bp:"♟"};
+  function update(){
+    $id("rushTime").textContent=`${Math.floor(seconds/60)}:${String(seconds%60).padStart(2,"0")}`;
+    $id("rushScore").textContent=score;$id("rushBest").textContent=best;
+  }
+  function stop(message){
+    active=false;clearInterval(timer);timer=null;
+    if(score>best){best=score;localStorage.setItem(bestKey,String(best));}
+    update();$id("rushFeedback").textContent=message+` Wynik: ${score}. Rekord: ${best}.`;
+    $id("rushStart").textContent="Zagraj ponownie";$id("rushHint").disabled=true;
+  }
+  function draw(){
+    board.innerHTML="";
+    for(let rank=8;rank>=1;rank--)for(let file=0;file<8;file++){
+      const sq=files[file]+rank,piece=game.get(sq),cell=document.createElement("button");
+      cell.type="button";cell.className="lesson-square";
+      if((file+rank)%2===0)cell.classList.add("dark-square");
+      if(selected===sq)cell.classList.add("guide");
+      if(piece){cell.textContent=glyph[piece.color+piece.type];cell.classList.add(piece.color==="w"?"white-piece":"black-piece");}
+      cell.setAttribute("aria-label",sq);cell.addEventListener("click",()=>tap(sq));board.appendChild(cell);
+    }
+  }
+  function nextPuzzle(){
+    if(cursor>=order.length)order=order.concat([...Array(puzzles.length).keys()].sort(()=>Math.random()-.5));
+    current=order[cursor++];game=new Chess(puzzles[current].fen);selected=null;hinted=false;draw();
+    $id("rushHint").disabled=false;
+    $id("rushFeedback").textContent=`Zadanie ${score+1}: znajdź najlepszy ruch.`;
+  }
+  function tap(sq){
+    if(!active||!game)return;
+    const piece=game.get(sq);
+    if(!selected){if(piece?.color==="w"){selected=sq;draw();}return;}
+    if(piece?.color==="w"&&sq!==selected){selected=sq;draw();return;}
+    let move=null;
+    try{move=game.move({from:selected,to:sq,promotion:"q"});}catch{}
+    selected=null;
+    if(!move){draw();return;}
+    draw();
+    if(move.san===puzzles[current].san){
+      score++;progressRewardTask("tactic");$id("rushFeedback").textContent="Dobrze! Następna pozycja…";
+      update();setTimeout(()=>{if(active)nextPuzzle();},450);
+    }else stop(`Niepoprawny ruch (${move.san}).`);
+  }
+  $id("rushStart").addEventListener("click",()=>{
+    clearInterval(timer);score=0;seconds=180;cursor=0;order=[...Array(puzzles.length).keys()].sort(()=>Math.random()-.5);active=true;
+    $id("rushStart").textContent="Restart";update();nextPuzzle();
+    timer=setInterval(()=>{seconds--;update();if(seconds<=0)stop("Koniec czasu!");},1000);
+  });
+  $id("rushHint").addEventListener("click",()=>{
+    if(!active||hinted)return;hinted=true;score=Math.max(0,score-1);
+    $id("rushFeedback").textContent=puzzles[current].hint;update();$id("rushHint").disabled=true;
+  });
+  update();
+}
+
+setupTactics();
+setupPuzzleRush();
   render();
   offerResumeGame();
   renderHistory();

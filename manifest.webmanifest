@@ -1,7 +1,7 @@
 {
-  "name": "CHESS MASTER v5.0",
+  "name": "CHESS MASTER v6.0",
   "short_name": "Chess Master",
-  "description": "Trójwymiarowe szachy, trening i rozwój z silnikiem Stockfish.",
+  "description": "Trójwymiarowe szachy, trener głosowy, trening i rozwój z silnikiem Stockfish.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

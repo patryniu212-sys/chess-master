@@ -306,8 +306,8 @@ function setEngineStatus(message, thinking = "") {
 }
 function startEngine() {
   try {
-    setEngineStatus("Uruchamianie Stockfish 19 Lite…", "Uruchamianie silnika…");
-    worker = new Worker(new URL("./engine/stockfish-19-lite-single.js", import.meta.url));
+    setEngineStatus("Uruchamianie Stockfish 19 Full…", "Uruchamianie silnika…");
+    worker = new Worker(new URL("./engine/stockfish-19-single.js", import.meta.url));
     worker.onmessage = event => {
       const line = String(event.data || "").trim();
       if (line === "uciok") {
@@ -317,7 +317,7 @@ function startEngine() {
       if (line === "readyok") {
         clearTimeout(engineTimer);
         engineReady = true;
-        setEngineStatus("Stockfish 19 Lite · gotowy", "Twój ruch");
+        setEngineStatus("Stockfish 19 Full · gotowy", "Twój ruch");
         $("status").textContent = "Białe zaczynają";
         if (trainingMode && chess.turn() === "b" && !chess.isGameOver()) askEngine();
         return;

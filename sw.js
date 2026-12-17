@@ -1,5 +1,5 @@
 
-const CACHE = "chess-master-shell-v60";
+const CACHE = "chess-master-shell-v62";
 
 const FILES = [
   "./",
@@ -8,6 +8,8 @@ const FILES = [
   "./chess3d.js",
   "./engine/stockfish-19-lite-single.js",
   "./engine/stockfish-19-lite-single.wasm",
+  "./engine/stockfish-19-single.js",
+  "./engine/stockfish-19-single.wasm",
   "./manifest.webmanifest",
   "./icon-192.png",
   "./icon-512.png",
